@@ -29,6 +29,26 @@
    "series": "KSA May 2005",
    "part": 1,
    "folder": "KSA May 2005 - Dr Shekar 2"
+  },
+  {
+   "id": "UEG6RyOaFvG4wI8ycdDibsGu9g4-",
+   "title": "Dr. Shekar 3",
+   "speaker": "Dr. Shekar",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 2786
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 1773
+    }
+   ],
+   "series": "KSA May 2005",
+   "part": 1,
+   "folder": "KSA May 2005 - Dr Shekar 3"
   }
  ]
 }
