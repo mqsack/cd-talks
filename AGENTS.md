@@ -13,8 +13,9 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
 - The ripper reads the drive with Windows IOCTLs through ctypes. No admin rights and no external ripper.
 - Nothing may block the loop: a missing title, no internet or a failed push must not stop the next CD.
 - 128 kbps stereo, constant bit rate (Matt asked for better than 48). Constant matters: seeking is wrong in Safari without it.
-- Look: reused from Matt's `Ayurveda-PPT` deck (ivory, forest green, marigold, coral, nature photos) with an old-school ashram feel:
-  temple arches, marigold garland, mandala, lotus. Files are in `art/`, credits in `art/CREDITS.md`. If you change one, bump `SHELL` in `sw.js`.
+- Look: plain and quiet, like the Danesounds player: system font, flat soft colors from the `Ayurveda-PPT` deck, light and dark.
+  Matt tried and rejected arches, garlands, mandalas, decorative fonts and strong photos. Photos are faded, on series tiles only.
+  Files are in `art/`; if you change one, bump `SHELL` in `sw.js`.
 - Screens: series tiles, then that series' talks grouped by speaker, then the player. At the end of a talk the next one in the series starts.
 - Player: one `<audio>` element, and the next part is prepared early, so it goes on with the phone locked. Buttons are large because it is used in a car.
 - Only publish material the owner has the right to share. The repo is public.
