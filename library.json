@@ -1,3 +1,19 @@
 {
- "albums": []
+ "albums": [
+  {
+   "id": "QaHh9nTZfrjrlSkPpOub9Af4r0U-",
+   "title": "Dr. Shekar 1",
+   "speaker": "Dr. Shekar",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 3173
+    }
+   ],
+   "series": "KSA May 2005",
+   "part": 1,
+   "folder": "KSA May 2005 - Dr Shekar 1"
+  }
+ ]
 }
