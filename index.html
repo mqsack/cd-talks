@@ -24,7 +24,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 .row{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line)}.row>span:last-child{flex:1}.row b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
 .num{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:14px;font-size:26px;font-weight:600;background:var(--c)}.num svg{width:26px;height:26px}
 .row i{display:block;height:4px;margin-top:7px;border-radius:2px;background:linear-gradient(90deg,var(--go) var(--p),var(--line) var(--p))}.row.on b{color:var(--go)}
-#back,#close{display:inline-flex;align-items:center;font-weight:600;color:var(--go)}
+.nav{display:inline-flex;align-items:center;gap:4px;min-height:58px;padding:0 24px 0 8px;border-radius:29px;background:var(--panel);font-size:20px;font-weight:700}.nav svg{width:46px;height:46px;color:var(--go)}#back{position:sticky;z-index:1;top:calc(10px + env(safe-area-inset-top,0px));margin-bottom:16px}
 #save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:28px}#note{color:var(--dim);font-size:16px}
 #bar{position:fixed;z-index:2;inset:auto 0 0;background:var(--panel);padding-bottom:var(--safe)}
 #bar>div{max-width:760px;margin:auto;display:flex;align-items:center;gap:12px;padding:8px 20px}
@@ -43,14 +43,14 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 #parts button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;border-top:1px solid var(--line)}#parts b{font-weight:400}#parts .on b{font-weight:700;color:var(--go)}
 @media(max-height:640px){#badge{display:none}#now h1{margin-top:auto;font-size:26px}.keys .round{width:84px;height:84px}.skip{min-height:68px}}
 </style></head><body>
-<svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
+<svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
 <main id="home"><h1>Talks</h1><p id="count" class="dim">Loading</p>
 <button class="pill" id="carry" hidden><i aria-hidden="true"><svg><use href="#p"/></svg></i><b><small>Continue</small><span></span></b></button>
 <ul class="grid" id="series"></ul></main>
-<main id="group" hidden><button id="back">All talks</button><h1></h1><p id="info" class="dim"></p>
+<main id="group" hidden><button class="nav" id="back"><svg aria-hidden="true"><use href="#left"/></svg>Home</button><h1></h1><p id="info" class="dim"></p>
 <div id="talks"></div><div id="save"><button class="pill" id="all"></button><p id="note" role="status"></p></div></main>
 <section id="bar" aria-label="Now playing" hidden><div><button id="open"><b></b><small></small></button><button class="round play"></button></div></section>
-<section id="now" aria-label="Player" hidden><div><button id="close">Close</button><span class="num" id="badge" aria-hidden="true"></span>
+<section id="now" aria-label="Player" hidden><div><button class="nav" id="close"><svg aria-hidden="true"><use href="#left"/></svg>Back</button><span class="num" id="badge" aria-hidden="true"></span>
 <h1></h1><p id="part"></p>
 <input id="seek" type="range" min="0" value="0" aria-label="Position"><div class="ends"><span></span><span></span></div>
 <div class="keys"><button class="skip" id="b15" aria-label="Back 15 seconds">Back<br>15 s</button><button class="round play"></button><button class="skip" id="f30" aria-label="Forward 30 seconds">Skip<br>30 s</button></div>

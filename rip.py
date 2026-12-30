@@ -7,7 +7,7 @@
   py rip.py setup     create the GitHub repos and web pages (safe to run again)
 Options: --drive E   --no-publish
 """
-import argparse, base64, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, webbrowser
+import argparse, base64, builtins, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, webbrowser
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +21,19 @@ SECTOR = 2352        # bytes of audio in one CD sector, 75 sectors a second
 CHUNK = 20           # sectors per read. Windows allows about 27.
 ROOT = Path(__file__).resolve().parent
 AUDIO, TEMP = ROOT / "audio", ROOT / "ripping"
+
+
+asking = None  # the Label waiting for a title, if any
+
+
+def print(*words, **how):
+    """Uploads report from another thread. Put their messages above the title question, then show the question again."""
+    label = asking
+    if label and not label.done and threading.current_thread() is not threading.main_thread():
+        text = " ".join(map(str, words))
+        builtins.print(f"\r\x1b[K{text}\n{label.prompt}{label.text}", end="", flush=True)
+    else:
+        builtins.print(*words, **how)
 
 
 # ---------- the disc ----------
@@ -522,11 +535,14 @@ def usb():
 # ---------- the loop ----------
 class Label:
     """Reads a typed title without ever holding up the ripping."""
-    def __init__(self):
-        self.text, self.done = "", False
+    def __init__(self, prompt="  Title: ", suggested=""):
+        self.prompt, self.suggested = prompt, suggested
+        self.text, self.done, self.ejected, self.quit, self.finished = "", False, False, False, 0
         try:
             import msvcrt
             self.m = msvcrt
+            while msvcrt.kbhit():  # an Enter pressed earlier must not answer this question
+                msvcrt.getwch()
         except ImportError:
             self.m = None
 
@@ -538,8 +554,10 @@ class Label:
             if c in "\0\xe0":
                 self.m.getwch()  # arrow and function keys send two codes
             elif c == "\r":
+                if not self.text.strip() and not self.suggested:
+                    continue  # nothing to accept
                 self.done = True
-                print()
+                print(f"\n  OK, this one is: {self.text.strip() or self.suggested}")
             elif c == "\b":
                 if self.text:
                     self.text = self.text[:-1]
@@ -547,6 +565,23 @@ class Label:
             elif c.isprintable():
                 self.text += c
                 print(c, end="", flush=True)
+
+
+def wait_for_title(drive, toc, label, minutes=10):
+    """The CD is done but has no title yet. Open the tray and keep asking until the next CD goes in."""
+    print(f"\a\n  Ripped, but it still needs a title. (Next CD in = leave it untitled)\n{label.prompt}{label.text}", end="", flush=True)
+    drive.eject()
+    label.ejected = True
+    give_up = time.monotonic() + minutes * 60
+    look = 0
+    while not label.done and time.monotonic() < give_up:
+        label.poll()
+        if time.monotonic() > look and not label.text:  # never cut off someone who is typing
+            look = time.monotonic() + 2
+            new = drive.toc()
+            if new and new.audio and new.disc_id() != toc.disc_id():
+                return
+        time.sleep(.05)
 
 
 def rip_disc(drive, toc, label, series="", suggested="", stop=None):
@@ -583,11 +618,18 @@ def rip_disc(drive, toc, label, series="", suggested="", stop=None):
             shown = pct
             print(f"\x1b]0;Ripping {pct}%\x07", end="", flush=True)  # window title, so it never mixes with typing
         t.join(.05)
+    label.finished = time.monotonic()
     label.poll()
+    if state["error"]:
+        print()
+        raise state["error"]
+    if label.m and not label.done:
+        try:
+            wait_for_title(drive, toc, label)
+        except KeyboardInterrupt:
+            label.quit = True  # save this CD first, then stop
     if not label.done:
         print()
-    if state["error"]:
-        raise state["error"]
     typed = label.text.strip() or (suggested if label.done else "")  # Enter alone takes the suggestion
     names = understand(typed, series) if typed else {
         "series": "", "title": f"Untitled talk {datetime.now():%Y-%m-%d %H%M}", "speaker": ""}
@@ -647,17 +689,21 @@ def run(drive, do_publish=True):
             else:
                 print("  Type it like this:  KSA May 2005 / Dr. Shakar 1")
                 ask = "Series / Title"
-            print(f"  {ask}{f' [Enter = {suggested}]' if suggested else ''}: ", end="", flush=True)
+            global asking
             began = time.monotonic()
+            asking = label = Label(f"  {ask}{f' [press Enter for {suggested}, or type another]' if suggested else ''}: ", suggested)
+            print(label.prompt, end="", flush=True)
             try:
-                album = rip_disc(drive, toc, Label(), series, suggested, stop)
+                album = rip_disc(drive, toc, label, series, suggested, stop)
             except OSError as err:
+                asking = None
                 print(f"  This CD could not be ripped ({err}). Wipe it and try again.")
                 drive.eject()
                 time.sleep(3)
                 continue
+            asking = None
             count += 1
-            took = time.monotonic() - began
+            took = label.finished - began
             print(f"  Ripped in {took / 60:.0f} min ({minutes * 60 / max(took, 1):.0f}x speed).")
             print(f"  Saved \"{full_name(album)}\".")
             for n, bad in album.get("damaged", {}).items():
@@ -665,11 +711,15 @@ def run(drive, do_publish=True):
             if not do_publish:
                 build_library()
             jobs.put(f"Add {full_name(album)}")
-            drive.eject()
+            if not label.ejected:  # otherwise the next CD may already be in
+                drive.eject()
+            if label.quit:
+                raise KeyboardInterrupt
             print("\aReady for the next CD.")
             time.sleep(3)
     except KeyboardInterrupt:
         stop.set()
+        asking = None
         print(f"\nStopping. {count} CD{'' if count == 1 else 's'} ripped this time. Finishing any upload.")
     jobs.put(None)
     pub.join()

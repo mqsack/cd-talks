@@ -23,9 +23,16 @@ assert u("KSA May 2005 / Dr. Shakar 2") == ("KSA May 2005", "Dr. Shakar 2", "Dr.
 assert u("Dr. Shakar 3", "KSA May 2005") == ("KSA May 2005", "Dr. Shakar 3", "Dr. Shakar")
 assert u("/ Closing 5/2005", "KSA") == ("", "Closing 5/2005", "")
 
-class Enter:  # presses Enter without typing
-    text, done = "", True
+Real = rip.Label
+class Enter(rip.Label):  # presses Enter without typing
+    def __init__(self, *a): super().__init__(*a); self.done = True
     def poll(self): pass
+
+class Late(rip.Label):  # does nothing until the rip is over, then acts
+    act = None
+    def __init__(self, *a): super().__init__(*a); self.m = True
+    def poll(self):
+        if self.ejected and Late.act: Late.act(self)
 
 class Fake:
     ejected = 0
@@ -90,4 +97,25 @@ with tempfile.TemporaryDirectory() as d:
     rip.hide_email()
     assert all(authors(n) == {real} for n in ("main", "p1", "p2")) and files == [tree(n) for n in ("main", "p1", "p2")]
     assert len(library()) == 2 and rip.publish("After"), "uploads still work afterwards"
+    one = lambda n: rip.parse_toc(raw_toc([(0, 0), (0, n)]))
+    def late(act, *discs):
+        Late.act, rip.Label = act, Late
+        drive = Fake(); drive.discs = list(discs); rip.run(drive); return [a["title"] for a, _ in rip.albums()], drive
+    def typed(l): l.text, l.done = "Dr. Late 1", True
+    got, drive = late(typed, one(800)); assert "Dr. Late 1" in got and drive.ejected == 1, "title typed after the rip"
+    def nothing(l): Late.act = typed  # the next CD goes in instead; that one then gets a title
+    before = len(got); got, drive = late(nothing, one(810), one(820))
+    assert len(got) == before + 2 and sum(x.startswith("Untitled") for x in got) == 1 and drive.ejected == 2, got
+    def ctrl_c(l): raise KeyboardInterrupt
+    got, _ = late(ctrl_c, one(830), one(840)); assert len(got) == before + 3, "Ctrl+C while it asks still saves that CD"
+    # keys: a stale Enter is dropped, an upload message does not eat the question, Enter takes the suggestion
+    import types, io, contextlib
+    keys = list("\r")
+    kb = types.SimpleNamespace(kbhit=lambda: bool(keys), getwch=lambda: keys.pop(0)); sys.modules["msvcrt"] = kb
+    l = Real("  Title: ", "Dr. X 2"); l.poll(); assert not l.done
+    rip.asking = l; out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        t = threading.Thread(target=lambda: rip.print("  Online: Y")); t.start(); t.join()
+        keys += "\r"; l.poll()
+    assert l.done and "Online: Y\n  Title: " in out.getvalue() and "this one is: Dr. X 2" in out.getvalue()
 print("ALL OK")
