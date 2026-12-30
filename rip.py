@@ -2,12 +2,13 @@
 
   py rip.py           rip every disc put in the drive, until Ctrl+C
   py rip.py name      give proper titles to CDs that were ripped without one
+  py rip.py clean     clean the talks that are not cleaned yet, without ripping
   py rip.py usb       copy every talk to a jump drive, now and after each new CD
   py rip.py publish   rebuild library.json and push to GitHub
   py rip.py setup     create the GitHub repos and web pages (safe to run again)
-Options: --drive E   --no-publish
+Options: --drive E   --no-publish  --no-clean
 """
-import argparse, base64, builtins, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, webbrowser
+import argparse, base64, concurrent.futures, builtins, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, wave, webbrowser
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +22,8 @@ SECTOR = 2352        # bytes of audio in one CD sector, 75 sectors a second
 CHUNK = 20           # sectors per read. Windows allows about 27.
 ROOT = Path(__file__).resolve().parent
 AUDIO, TEMP = ROOT / "audio", ROOT / "ripping"
+# A CD is ripped to originals/, then cleaned into audio/, which is what goes online. Originals stay on this PC, untouched.
+ORIGINALS, WORK, TOOLS = ROOT / "originals", ROOT / "cleaning", ROOT / "tools"
 
 
 asking = None  # the Label waiting for a title, if any
@@ -251,7 +254,7 @@ def understand(typed, series=""):
 
 def last_named():
     """The most recent titled CD, from either drive: (series, suggested next title)."""
-    done = [a for a, _ in albums() if a["named"]]
+    done = [a for a, _ in everything() if a["named"]]
     if not done:
         return "", ""
     a = max(done, key=lambda a: a["added"])
@@ -289,7 +292,7 @@ def folder_name(title, part):
     if re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", name):
         name += " talk"
     path, n = part / name, 2
-    while any((p / path.name).exists() for p in part_dirs()):  # unique everywhere: the jump drive has one folder
+    while any((p / path.name).exists() for p in [part, *part_dirs()]):  # unique everywhere: the jump drive has one folder
         path, n = part / f"{name} {n}", n + 1
     return path
 
@@ -298,6 +301,17 @@ def albums():
     found = [(json.loads(p.read_text("utf-8")), p.parent) for p in AUDIO.glob("*/*/album.json")]
     natural = lambda s: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
     return sorted(found, key=lambda a: (not a[0].get("series"), natural(a[0].get("series", "")), natural(a[0]["title"])))
+
+
+def waiting():
+    """Ripped CDs that are not in audio/ yet, oldest first."""
+    done = {a["id"] for a, _ in albums()}
+    found = [(json.loads(p.read_text("utf-8")), p.parent) for p in ORIGINALS.glob("*/album.json")]
+    return sorted((x for x in found if x[0]["id"] not in done), key=lambda x: x[0]["added"])
+
+
+def everything():
+    return albums() + waiting()
 
 
 def save_album(folder, album):
@@ -327,11 +341,168 @@ def rename(folder, typed, series=""):
     return new
 
 
+# ---------- cleaning up the sound ----------
+# DeepFilterNet removes the electrical buzz on these recordings. Matt compared samples on 30 Dec 2026 and chose full strength.
+# It is made for speech: singing or chanting may suffer. The originals are kept, so any talk can be put back.
+CLEANER = "deep-filter 0.5.6 full"
+CLEANER_URL = "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-pc-windows-msvc.exe"
+CLEANER_SHA = "75e11fa16445f560cb6b021521ddb89e89270d13b83089705d98776f58fd7915"
+POLISH = ("highpass=f=80,equalizer=f=250:t=q:w=1:g=-2,equalizer=f=2800:t=q:w=0.9:g=3,"
+          "acompressor=threshold=-26dB:ratio=2:attack=15:release=250,loudnorm=I=-18:TP=-2:LRA=9")
+RATE = 48000  # what DeepFilterNet works in
+# On Windows: do not let Ctrl+C in this window kill helpers half way, and let ripping go first
+APART = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+QUIET = APART | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+halt = threading.Event()  # set by a second Ctrl+C
+
+
+def cleaner_path():
+    return TOOLS / ("deep-filter.exe" if os.name == "nt" else "deep-filter")
+
+
+def get_cleaner():
+    """Asks before downloading DeepFilterNet, once. Checks that it is exactly the file this was tested with."""
+    exe = cleaner_path()
+    if exe.exists():
+        return True
+    print("To clean the sound, this needs DeepFilterNet 0.5.6, a free program (27 MB) from\n  github.com/Rikorose/DeepFilterNet")
+    if input("Download it to the tools folder here? (y/n): ").strip().lower()[:1] != "y":
+        print("OK. CDs will go online without cleaning.")
+        return False
+    try:
+        with urllib.request.urlopen(CLEANER_URL, timeout=60) as r:
+            data = r.read()
+    except OSError as err:
+        print(f"The download failed ({err}). CDs will go online without cleaning. Open this again to retry.")
+        return False
+    if hashlib.sha256(data).hexdigest() != CLEANER_SHA:
+        print("That was not the expected file, so it was thrown away. CDs will go online without cleaning.")
+        return False
+    TOOLS.mkdir(exist_ok=True)
+    exe.write_bytes(data)
+    print("Ready.")
+    return True
+
+
+def helper(*command):
+    p = subprocess.Popen([str(c) for c in command], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.PIPE, creationflags=QUIET)
+    while True:
+        try:
+            err = p.communicate(timeout=1)[1]
+            break
+        except subprocess.TimeoutExpired:
+            if halt.is_set():
+                p.kill()
+    if halt.is_set():
+        raise InterruptedError
+    if p.returncode:
+        raise OSError(f"{Path(command[0]).name} failed: {err.decode(errors='replace').strip()[-200:]}")
+
+
+def clean_track(src, dst):
+    """Cut into five-minute pieces so all the processor's cores can help. Each piece starts 3 s early, and that part is cut off."""
+    import imageio_ffmpeg
+    ffmpeg, tmp = imageio_ffmpeg.get_ffmpeg_exe(), WORK / "pieces"
+    shutil.rmtree(tmp, ignore_errors=True)
+    (tmp / "out").mkdir(parents=True)
+    helper(ffmpeg, "-v", "error", "-y", "-i", src, "-ac", 1, "-ar", RATE, "-f", "s16le", tmp / "in.raw")
+    total, step, lead = (tmp / "in.raw").stat().st_size // 2, 300 * RATE, 3 * RATE
+    pieces = []
+    with open(tmp / "in.raw", "rb") as f:
+        for n, start in enumerate(range(0, total, step)):
+            a, b = max(0, start - lead), min(total, start + step + RATE)
+            f.seek(a * 2)
+            with wave.open(str(tmp / f"{n}.wav"), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
+                w.writeframes(f.read((b - a) * 2) + bytes(2 * RATE))  # a second of silence, as it comes back slightly shorter
+            pieces.append((n, start - a, min(step, total - start)))
+    workers = max(1, min(6, (os.cpu_count() or 2) // 2))
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        list(pool.map(lambda x: helper(cleaner_path(), "-D", "-o", tmp / "out", tmp / f"{x[0]}.wav"), pieces))
+    with open(tmp / "out.raw", "wb") as f:
+        for n, skip, count in pieces:
+            with wave.open(str(tmp / "out" / f"{n}.wav"), "rb") as w:
+                w.setpos(skip)
+                data = w.readframes(count)
+            if len(data) != count * 2:
+                raise OSError("the cleaned sound came out too short")
+            f.write(data)
+    helper(ffmpeg, "-v", "error", "-y", "-f", "s16le", "-ar", RATE, "-ac", 1, "-i", tmp / "out.raw", "-af", POLISH,
+           "-ac", 1, "-ar", 44100, "-c:a", "libmp3lame", "-b:a", f"{KBPS}k", dst)
+    shutil.rmtree(tmp, ignore_errors=True)
+    want, got = total / RATE, dst.stat().st_size * 8 / (KBPS * 1000)
+    if abs(want - got) > 2:
+        raise OSError("the cleaned MP3 has the wrong length")
+
+
+def keep_original(album, folder):
+    """For CDs that went online before cleaning existed: copy the rip to originals/ first."""
+    for p in ORIGINALS.glob("*/album.json"):
+        if json.loads(p.read_text("utf-8"))["id"] == album["id"]:
+            return p.parent
+    ORIGINALS.mkdir(exist_ok=True)
+    shutil.rmtree(WORK, ignore_errors=True)
+    shutil.copytree(folder, WORK)
+    dest = folder_name(full_name(album), ORIGINALS)
+    WORK.rename(dest)
+    return dest
+
+
+failed = set()  # discs that could not be cleaned this time
+
+
+def next_job(cleaning):
+    """New CDs first, then the ones that are online but not cleaned yet."""
+    for a, f in waiting():
+        return a, f, True
+    if cleaning:
+        for a, f in albums():
+            if a.get("cleaned") != CLEANER and a["id"] not in failed:
+                return a, f, False
+    return None
+
+
+def prepare(album, folder, new, cleaning):
+    """Make the online copy of one CD. Everything is finished in cleaning/ before it is moved into place."""
+    cleaning = cleaning and album["id"] not in failed
+    source, began = folder if new else keep_original(album, folder), time.monotonic()
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir()
+    if cleaning:
+        print(f"  Cleaning the sound of {full_name(album)}. You can keep ripping.")
+    try:
+        for t in album["tracks"]:
+            clean_track(source / t["file"], WORK / t["file"]) if cleaning else shutil.copy2(source / t["file"], WORK / t["file"])
+    except InterruptedError:
+        raise
+    except Exception as err:
+        failed.add(album["id"])
+        print(f"  Could not clean {full_name(album)}: {err}." + (" It goes online as it is." if new else ""))
+        if not new:
+            return None
+        return prepare(album, folder, new, False)
+    album = json.loads((folder / "album.json").read_text("utf-8"))  # it may have been given a title meanwhile
+    if cleaning:
+        album["cleaned"] = CLEANER
+    for i, t in enumerate(album["tracks"], 1):
+        tag(WORK / t["file"], album, i, len(album["tracks"]), t["title"])
+    save_album(WORK, album)
+    if new:
+        WORK.rename(folder_name(full_name(album), part_with_room(megabytes(WORK))))
+    else:
+        for f in sorted(WORK.iterdir(), key=lambda f: f.name == "album.json"):
+            os.replace(f, folder / f.name)
+    if cleaning:
+        print(f"  Cleaned {full_name(album)} in {(time.monotonic() - began) / 60:.0f} min.")
+    return ("Clean " if not new else "Add ") + full_name(album)
+
+
 # ---------- publishing ----------
 def git(*args, repo=None):
     for _ in range(20):
         r = subprocess.run(["git", "-C", str(repo or ROOT), "-c", "core.compression=0", "-c", f"user.email={EMAIL}", *args], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", creationflags=APART)
         if not (r.returncode and "index.lock" in r.stderr):
             break
         time.sleep(1)  # the window for the other drive is using git
@@ -347,17 +518,19 @@ def push(repo, message, *paths):
         r = git("commit", "-m", message, repo=repo)
         if r.returncode:
             return (r.stderr or r.stdout).strip()[-300:]
-    r = git("rev-list", "--count", "origin/main..HEAD", repo=repo)
-    if r.returncode or r.stdout.strip() != "0":
+    r = git("rev-list", "--reverse", "origin/main..HEAD", repo=repo)
+    # one commit at a time, so a pile of CDs does not go up as one enormous upload
+    for commit in ["HEAD"] if r.returncode else r.stdout.split():
         # Git's default buffer is 1 MB and GitHub can cut off a larger upload sent in pieces, so send it whole.
-        # Same setting as the dane-music repos.
-        # The second try uses the older HTTP version, which some routers and security software handle better.
+        # Same setting as the dane-music repos. The second try uses the older HTTP version, which some routers
+        # and security software handle better.
         for extra in ([], ["-c", "http.version=HTTP/1.1"]):
-            r = git("-c", "http.postBuffer=524288000", *extra, "push", "-u", "origin", "HEAD:main", repo=repo)
+            r = git("-c", "http.postBuffer=524288000", *extra, "push", "-u", "origin", f"{commit}:refs/heads/main", repo=repo)
             if not r.returncode:
-                return None
-        (ROOT / "upload-error.txt").write_text(f"{datetime.now()} {repo}\n{r.stderr}", "utf-8")
-        return r.stderr.strip()[-300:]
+                break
+        else:
+            (ROOT / "upload-error.txt").write_text(f"{datetime.now()} {repo}\n{r.stderr}", "utf-8")
+            return r.stderr.strip()[-300:]
     return None
 
 
@@ -427,8 +600,8 @@ def setup():
 
 def hide_email():
     """Rewrite the authors of old commits to the private address and replace them on GitHub. Files are not touched."""
-    if any(ROOT.glob("ripping*")):
-        return print("A ripping window is still open, or a CD is half done. Finish that and close it, then run this again.")
+    if any(ROOT.glob("ripping*")) or WORK.exists() or waiting():
+        return print("A ripping window is still open, or a CD is not cleaned and uploaded yet. Finish that and close it, then run this again.")
     if not publish("Update library"):
         return print("Not everything is uploaded yet, so nothing was changed. Try again after the uploads work.")
     for repo in [ROOT, *part_dirs()]:
@@ -640,27 +813,69 @@ def rip_disc(drive, toc, label, series="", suggested="", stop=None):
     for i, tr in enumerate(tracks, 1):
         tag(TEMP / tr["file"], album, i, len(tracks), tr["title"])
     save_album(TEMP, album)
-    TEMP.rename(folder_name(full_name(album), part_with_room(megabytes(TEMP))))
+    ORIGINALS.mkdir(exist_ok=True)
+    TEMP.rename(folder_name(full_name(album), ORIGINALS))
     return album
 
 
-def run(drive, do_publish=True):
-    jobs = queue.Queue()
+def background(jobs, do_publish, cleaning):
+    """Clean, copy to the jump drive and upload, one thing at a time, until told to finish and nothing is left."""
+    closing = False
+    while True:
+        try:
+            message = jobs.get(timeout=.1 if closing else 1)
+            closing = closing or message is None
+        except queue.Empty:
+            message = None
+        try:
+            job = next_job(cleaning)
+            if job:
+                message = prepare(*job, cleaning) or message
+            elif closing and not message:
+                return
+            if message:
+                backup_new()
+                if do_publish:
+                    publish(message)
+                else:
+                    build_library()
+        except InterruptedError:
+            return
+        except Exception as err:
+            print("  Problem in the background:", err)
+            time.sleep(5)
 
-    def publisher():
-        while (msg := jobs.get()) is not None:
-            for job in (backup_new, lambda: do_publish and publish(msg)):
-                try:
-                    job()
-                except Exception as err:
-                    print("  Copy or upload problem:", err)
-    pub = threading.Thread(target=publisher, daemon=True)
+
+def finish(jobs, worker):
+    left = len(waiting()) + sum(a.get("cleaned") != CLEANER for a, _ in albums()) if cleaner_path().exists() else len(waiting())
+    if left:
+        print(f"{left} CD{'' if left == 1 else 's'} still to clean and upload. Leave this open and it carries on by itself.\n"
+              "Or press Ctrl+C again to stop now; it picks up where it left off next time.")
+    jobs.put(None)
+    try:
+        while worker.is_alive():
+            worker.join(.5)
+        print("All done. You can close this window.")
+    except KeyboardInterrupt:
+        halt.set()
+        print("\nStopping.")
+        worker.join(20)
+    shutil.rmtree(WORK, ignore_errors=True)
+
+
+def run(drive, do_publish=True, cleaning=False, rip_only=False):
+    jobs = queue.Queue()
+    halt.clear()
+    if rip_only:  # the first window does the cleaning and uploading for every drive
+        pub = threading.Thread(target=lambda: None)
+    else:
+        pub = threading.Thread(target=background, args=(jobs, do_publish, cleaning), daemon=True)
     pub.start()
     stop, count = threading.Event(), 0
     AUDIO.mkdir(exist_ok=True)
-    if do_publish and not any((p / ".git").exists() for p in part_dirs()):
+    if do_publish and not rip_only and not any((p / ".git").exists() for p in part_dirs()):
         print("Note: run setup.bat once so new CDs can go online.")
-    if do_publish and len(build_library()) < len(albums()):
+    if do_publish and not rip_only and len(build_library()) < len(albums()):
         print("Sending CDs that are not online yet. You can start ripping meanwhile.")
         jobs.put("Add earlier CDs")
     print("Put in a CD. Press Ctrl+C when you are finished.")
@@ -674,7 +889,7 @@ def run(drive, do_publish=True):
                 print("\nThat is a data disc, not an audio CD.")
                 drive.eject()
                 continue
-            have = next((a for a, _ in albums() if a["id"] == toc.disc_id()), None)
+            have = next((a for a, _ in everything() if a["id"] == toc.disc_id()), None)
             if have:
                 print(f"\nAlready have \"{full_name(have)}\". Next CD, please.")
                 drive.eject()
@@ -708,9 +923,6 @@ def run(drive, do_publish=True):
             print(f"  Saved \"{full_name(album)}\".")
             for n, bad in album.get("damaged", {}).items():
                 print(f"  Track {n} has about {max(1, round(bad / 75))}s of damage, left silent. Listen to that one.")
-            if not do_publish:
-                build_library()
-            jobs.put(f"Add {full_name(album)}")
             if not label.ejected:  # otherwise the next CD may already be in
                 drive.eject()
             if label.quit:
@@ -720,16 +932,16 @@ def run(drive, do_publish=True):
     except KeyboardInterrupt:
         stop.set()
         asking = None
-        print(f"\nStopping. {count} CD{'' if count == 1 else 's'} ripped this time. Finishing any upload.")
-    jobs.put(None)
-    pub.join()
+        print(f"\nStopping. {count} CD{'' if count == 1 else 's'} ripped this time.")
+    if not rip_only:
+        finish(jobs, pub)
     shutil.rmtree(TEMP, ignore_errors=True)
-    if any(not a["named"] for a, _ in albums()):
+    if any(not a["named"] for a, _ in everything()):
         print("Some CDs have no title yet. To name them: py rip.py name")
 
 
 def name_all():
-    todo = [(a, f) for a, f in albums() if not a["named"]]
+    todo = [(a, f) for a, f in everything() if not a["named"]]
     if not todo:
         return print("Every CD has a title.")
     for a, f in todo:
@@ -744,13 +956,21 @@ def name_all():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup", "hide-email"])
+    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup", "hide-email", "clean"])
     p.add_argument("--drive"); p.add_argument("--no-publish", action="store_true")
+    p.add_argument("--no-clean", action="store_true"); p.add_argument("--rip-only", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
     if a.action == "name":
         return name_all()
     if a.action == "setup":
         return setup()
+    if a.action == "clean":
+        if not get_cleaner():
+            return
+        jobs = queue.Queue()
+        worker = threading.Thread(target=background, args=(jobs, not a.no_publish, True), daemon=True)
+        worker.start()
+        return finish(jobs, worker)
     if a.action == "hide-email":
         return hide_email()
     if a.action == "usb":
@@ -763,13 +983,15 @@ def main():
     letters = [a.drive.strip(":\\").upper()] if a.drive else Drive.find()
     if not letters:
         sys.exit("No CD drive found. Check the USB cable and try again.")
-    for other in letters[1:]:  # one window per drive, so they rip side by side
-        subprocess.Popen([sys.executable, __file__, "--drive", other] + ["--no-publish"] * a.no_publish,
-                         creationflags=subprocess.CREATE_NEW_CONSOLE)
     global TEMP
     TEMP = ROOT / f"ripping-{letters[0]}"
     print(f"Drive {letters[0]}:")
-    run(Drive(letters[0]), not a.no_publish)
+    cleaning = not a.rip_only and not a.no_clean and get_cleaner()
+    if not a.rip_only and not a.drive:
+        for other in letters[1:]:  # one window per drive, so they rip side by side
+            subprocess.Popen([sys.executable, __file__, "--drive", other, "--rip-only"],
+                             creationflags=subprocess.CREATE_NEW_CONSOLE)
+    run(Drive(letters[0]), not a.no_publish, cleaning, a.rip_only)
 
 
 if __name__ == "__main__":

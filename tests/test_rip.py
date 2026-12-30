@@ -1,5 +1,5 @@
 """Rips a made-up CD through the real code, with a fake drive. Run: py tests/test_rip.py"""
-import array, json, math, subprocess, sys, tempfile, threading
+import array, json, math, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import rip
@@ -53,6 +53,7 @@ class Fake:
 
 with tempfile.TemporaryDirectory() as d:
     rip.ROOT = Path(d) / "site"; rip.ROOT.mkdir(); rip.AUDIO, rip.TEMP = rip.ROOT / "audio", rip.ROOT / "ripping"
+    rip.ORIGINALS, rip.WORK, rip.TOOLS = rip.ROOT / "originals", rip.ROOT / "cleaning", rip.ROOT / "tools"
     rip.time.sleep = lambda _: None
     for repo, name in [(rip.ROOT, "main"), (rip.AUDIO / "1", "p1"), (rip.AUDIO / "2", "p2")]:
         repo.mkdir(parents=True, exist_ok=True)
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory() as d:
         rip.git("init", "-q", "-b", "main", repo=repo)
         for k, v in (("user.name", "t"), ("user.email", "t@t")): rip.git("config", k, v, repo=repo)
         rip.git("remote", "add", "origin", f"{d}/{name}", repo=repo)
-    (rip.ROOT / ".gitignore").write_text("audio/\nripping*/\n")
+    (rip.ROOT / ".gitignore").write_text("audio/\nripping*/\noriginals/\ncleaning/\ntools/\n")
     library = lambda: json.loads((rip.ROOT / "library.json").read_text("utf-8"))["albums"]
     gone = Fake(bad=range(400, 1510)); gone.here = False; gone.discs = gone.discs[:1]; rip.run(gone)
     assert not rip.albums(), "a CD pulled out half way must not be saved"
@@ -108,6 +109,25 @@ with tempfile.TemporaryDirectory() as d:
     assert len(got) == before + 2 and sum(x.startswith("Untitled") for x in got) == 1 and drive.ejected == 2, got
     def ctrl_c(l): raise KeyboardInterrupt
     got, _ = late(ctrl_c, one(830), one(840)); assert len(got) == before + 3, "Ctrl+C while it asks still saves that CD"
+    p3 = rip.AUDIO / "3"; subprocess.run(["git", "init", "-q", "--bare", "-b", "main", f"{d}/p3"], check=True)
+    rip.git("init", "-q", "-b", "main", repo=p3); rip.git("config", "user.name", "t", repo=p3); rip.git("remote", "add", "origin", f"{d}/p3", repo=p3)
+    # cleaning: a new CD is cleaned before it goes online, older ones follow, originals stay as they were
+    (rip.TOOLS).mkdir(); rip.cleaner_path().write_text("x"); calls = []
+    def fake(src, dst): calls.append(src); shutil.copy2(src, dst); open(dst, "ab").write(b"CLEAN")
+    rip.clean_track = fake; rip.SITE_LIMIT_MB = 900
+    before = {a["id"]: (f / a["tracks"][0]["file"]).read_bytes() for a, f in rip.albums()}
+    Late.act = typed; rip.Label = Late; drive = Fake(); drive.discs = [one(850)]; rip.run(drive, True, True)
+    assert "originals" in str(calls[0]) and "Late" in str(calls[0]), calls[0]
+    assert all(a["cleaned"] == rip.CLEANER for a, _ in rip.albums()) and len(rip.albums()) == len(before) + 1
+    kept = {json.loads(q.read_text("utf-8"))["id"]: q.parent for q in rip.ORIGINALS.glob("*/album.json")}
+    assert all((kept[k] / "01.mp3").read_bytes()[-2000:] == v[-2000:] for k, v in before.items()), "originals kept"
+    assert not any((f / "01.mp3").read_bytes().endswith(b"CLEAN") for f in kept.values()) and not rip.WORK.exists()
+    assert len(library()) == len(rip.albums()) and not rip.waiting() and "originals" not in tree("main")
+    n = len(calls); w = threading.Thread(target=rip.background, args=((q := rip.queue.Queue()), True, True)); w.start(); q.put(None); w.join(60)
+    assert len(calls) == n and not w.is_alive(), "nothing is cleaned twice"
+    def broken(src, dst): raise OSError("no good")
+    rip.clean_track = broken; drive = Fake(); drive.discs = [one(860)]; rip.run(drive, True, True)
+    bad = [a for a, _ in rip.albums() if "cleaned" not in a]; assert len(bad) == 1 and len(library()) == len(rip.albums()), "still goes online"
     # keys: a stale Enter is dropped, an upload message does not eat the question, Enter takes the suggestion
     import types, io, contextlib
     keys = list("\r")

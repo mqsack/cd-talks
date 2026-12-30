@@ -9,6 +9,8 @@ The talks are freeware. Everything here, the MP3s included, is public.
 1. Once: double-click `setup.bat`. It creates the GitHub repos (one for the player, three for the audio) and turns on the web pages.
 2. Double-click `Rip CDs.bat` and put in a CD. While it rips, type the name as `KSA May 2005 / Dr. Shakar 1`
    (series, slash, title). The series is remembered, and Enter alone takes the suggested next number.
+   The sound is cleaned in the background and then uploaded, while you rip the next CD. The first time, it asks to download
+   the cleaning program. When you press Ctrl+C it finishes what is left; press it again to stop and carry on another day.
 3. When the tray opens, put in the next one. Each CD goes online by itself. Ctrl+C when finished.
    With two drives plugged in, each gets its own window and they rip at the same time.
 
@@ -18,3 +20,6 @@ The talks are freeware. Everything here, the MP3s included, is public.
 as well whenever it is plugged in. Nothing on the drive is ever deleted.
 
 On her phone: open the link, then Add to Home Screen. "Save to phone" on a talk makes it play without signal.
+
+Your untouched rips are in `originals/`. Keep that folder: it is the only copy without cleaning. `Clean talks.bat` cleans any
+talks that were not cleaned yet, without ripping.
