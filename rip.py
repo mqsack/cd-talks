@@ -4,15 +4,18 @@
   py rip.py name      give proper titles to CDs that were ripped without one
   py rip.py usb       copy every talk to a jump drive, now and after each new CD
   py rip.py publish   rebuild library.json and push to GitHub
+  py rip.py setup     create the GitHub repos and web pages (safe to run again)
 Options: --drive E   --no-publish
 """
-import argparse, base64, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time
+import argparse, base64, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, webbrowser
 import urllib.error, urllib.request
 from datetime import datetime
 from pathlib import Path
 
-KBPS = 48            # one channel, plenty for speech. About 22 MB an hour, so 30 full CDs fit on one site.
-SITE_LIMIT_MB = 900  # GitHub Pages sites can hold 1 GB
+KBPS = 128           # stereo, constant bit rate. About 58 MB an hour, 71 MB for a full 74-minute CD.
+SITE_LIMIT_MB = 900  # GitHub Pages sites can hold 1 GB, so the audio is split over several repos
+PARTS = 3            # made by setup: room for about 36 full CDs
+OWNER, NAME = "mqsack", "cd-talks"  # audio repos are cd-talks-1, cd-talks-2 and so on
 SECTOR = 2352        # bytes of audio in one CD sector, 75 sectors a second
 CHUNK = 20           # sectors per read. Windows allows about 27.
 ROOT = Path(__file__).resolve().parent
@@ -146,9 +149,9 @@ def read_careful(drive, sector, count):
 
 # ---------- making the MP3s ----------
 def rip_track(drive, start, end, path, tick):
-    import lameenc, numpy as np
+    import lameenc
     enc = lameenc.Encoder()
-    enc.set_bit_rate(KBPS); enc.set_in_sample_rate(44100); enc.set_channels(1); enc.set_quality(2); enc.silence()
+    enc.set_bit_rate(KBPS); enc.set_in_sample_rate(44100); enc.set_channels(2); enc.set_quality(2); enc.silence()
     bad = 0
     with open(path, "wb") as f:
         s = start
@@ -156,8 +159,7 @@ def rip_track(drive, start, end, path, tick):
             n = min(CHUNK, end - s)
             pcm, b = read_careful(drive, s, n)
             bad += b
-            mono = np.frombuffer(pcm, "<i2").reshape(-1, 2).astype("i4").sum(1) >> 1
-            f.write(enc.encode(mono.astype("<i2").tobytes()))
+            f.write(enc.encode(pcm))
             s += n
             tick(n)
         f.write(enc.flush())
@@ -191,18 +193,36 @@ def lookup(disc_id):
 
 
 # ---------- the library ----------
-def folder_name(title):
+def part_dirs():
+    """audio/1, audio/2 ... Each is its own git repo and its own web page."""
+    return sorted((p for p in AUDIO.glob("*") if p.is_dir() and p.name.isdigit()), key=lambda p: int(p.name))
+
+
+def megabytes(folder):
+    return sum(p.stat().st_size for p in folder.rglob("*.mp3")) / 1e6
+
+
+def part_with_room(mb):
+    for p in part_dirs():
+        if megabytes(p) + mb <= SITE_LIMIT_MB:
+            return p
+    new = AUDIO / str(len(part_dirs()) + 1)
+    new.mkdir(parents=True)
+    return new
+
+
+def folder_name(title, part):
     name = re.sub(r"[^\w -]+", "", title).strip()[:70].strip() or "Talk"
     if re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", name):
         name += " talk"
-    path, n = AUDIO / name, 2
-    while path.exists():
-        path, n = AUDIO / f"{name} {n}", n + 1
+    path, n = part / name, 2
+    while any((p / path.name).exists() for p in part_dirs()):  # unique everywhere: the jump drive has one folder
+        path, n = part / f"{name} {n}", n + 1
     return path
 
 
 def albums():
-    found = [(json.loads(p.read_text("utf-8")), p.parent) for p in AUDIO.glob("*/album.json")]
+    found = [(json.loads(p.read_text("utf-8")), p.parent) for p in AUDIO.glob("*/*/album.json")]
     natural = lambda s: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
     return sorted(found, key=lambda a: natural(a[0]["title"]))
 
@@ -212,7 +232,13 @@ def save_album(folder, album):
 
 
 def build_library():
-    out = [{**{k: a[k] for k in ("id", "title", "speaker", "tracks")}, "folder": f.name} for a, f in albums()]
+    """Lists only talks whose audio has reached GitHub, so the player never offers a missing one."""
+    online = {}
+    for p in part_dirs():
+        r = git("ls-tree", "-r", "--name-only", "-z", "origin/main", repo=p) if (p / ".git").exists() else None
+        online[p] = set(r.stdout.split("\0")) if r and not r.returncode else set()
+    out = [{**{k: a[k] for k in ("id", "title", "speaker", "tracks")}, "part": int(f.parent.name), "folder": f.name}
+           for a, f in albums() if f"{f.name}/album.json" in online[f.parent]]
     (ROOT / "library.json").write_text(json.dumps({"albums": out}, indent=1, ensure_ascii=False), "utf-8")
     return out
 
@@ -225,15 +251,15 @@ def rename(folder, title, speaker=None):
     for i, t in enumerate(album["tracks"], 1):
         tag(folder / t["file"], album, i, len(album["tracks"]), t["title"])
     save_album(folder, album)
-    new = folder_name(title)
+    new = folder_name(title, folder.parent)
     folder.rename(new)
     return new
 
 
 # ---------- publishing ----------
-def git(*args):
+def git(*args, repo=None):
     for _ in range(20):
-        r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+        r = subprocess.run(["git", "-C", str(repo or ROOT), *args], capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
         if not (r.returncode and "index.lock" in r.stderr):
             break
@@ -241,33 +267,92 @@ def git(*args):
     return r
 
 
-lock = threading.Lock()  # git and the audio folder are used by one thread at a time
+def push(repo, message, *paths):
+    """Commit and push one repo. Returns an error message, or None when it is all on GitHub."""
+    if not (repo / ".git").exists() or git("remote", "get-url", "origin", repo=repo).returncode:
+        return "not on GitHub yet. Run setup.bat"
+    git("add", "-A", "--", *(paths or ["."]), repo=repo)
+    if git("diff", "--cached", "--quiet", repo=repo).returncode:
+        r = git("commit", "-m", message, repo=repo)
+        if r.returncode:
+            return (r.stderr or r.stdout).strip()[-300:]
+    r = git("rev-list", "--count", "origin/main..HEAD", repo=repo)
+    if r.returncode or r.stdout.strip() != "0":
+        r = git("push", "-u", "origin", "HEAD:main", repo=repo)
+        if r.returncode:
+            return r.stderr.strip()[-300:]
+    return None
 
 
 def publish(message):
-    with lock:
-        build_library()
-        if git("remote", "get-url", "origin").returncode:
-            print("  Not online yet: run setup.bat once. The MP3s are safe in the audio folder.")
-            return False
-        size = sum(p.stat().st_size for p in AUDIO.rglob("*.mp3")) / 1e6
-        if size > SITE_LIMIT_MB:
-            print(f"  The library is {size:.0f} MB and GitHub Pages holds 1 GB, so this was not published.\n"
-                  "  Ask Claude Code to split the audio over a second repo (see AGENTS.md).")
-            return False
-        git("add", "-A", "--", "audio", "library.json")
-        if git("diff", "--cached", "--quiet").returncode:
-            r = git("commit", "-m", message)
-            if r.returncode:
-                print("  Git could not save this:", (r.stderr or r.stdout).strip()[-300:])
-                return False
-        r = git("push", "-u", "origin", "HEAD:main")
-        if r.returncode:
-            print("  Upload failed; it will be retried after the next CD, or run: py rip.py publish\n   ",
-                  r.stderr.strip()[-300:])
-            return False
-    print(f"  Online: {message}")
-    return True
+    ok = True
+    for p in part_dirs():
+        if any(p.glob("*/album.json")):
+            err = push(p, message)
+            if err:
+                ok = False
+                print(f"  Upload of audio part {p.name} did not work: {err}\n"
+                      "  The MP3s are safe here. It is tried again after the next CD, or run: py rip.py publish")
+    build_library()
+    err = push(ROOT, message, "library.json")
+    if err:
+        ok = False
+        print(f"  The player's list was not updated: {err}")
+    if ok:
+        print(f"  Online: {message}")
+    return ok
+
+
+def setup():
+    """Create the player repo and the audio repos, each with a web page. Skips whatever is already done."""
+    gh = shutil.which("gh")
+    if gh and subprocess.run([gh, "auth", "status"], capture_output=True).returncode:
+        subprocess.run([gh, "auth", "login"])
+    todo = [(ROOT, NAME)]
+    for n in range(1, max(PARTS, len(part_dirs())) + 1):
+        part = AUDIO / str(n)
+        part.mkdir(parents=True, exist_ok=True)
+        (part / ".nojekyll").touch()
+        (part / ".gitattributes").write_text("*.mp3 binary\n*.json text eol=lf\n", "utf-8")
+        (part / "README.md").write_text(f"# CD talks, audio part {n}\n\nFiles for the [player](https://{OWNER}.github.io/{NAME}/).\n", "utf-8")
+        todo.append((part, f"{NAME}-{n}"))
+    for repo, name in todo:
+        full = f"{OWNER}/{name}"
+        print(f"\n{full}")
+        if not (repo / ".git").exists():
+            git("init", "-b", "main", repo=repo)
+        if git("remote", "get-url", "origin", repo=repo).returncode:
+            made = gh and not subprocess.run([gh, "repo", "create", full, "--public"]).returncode
+            if not made:
+                webbrowser.open(f"https://github.com/new?owner={OWNER}&name={name}&visibility=public")
+                input("  In the page that opened: keep the name, choose Public, add nothing else, click Create.\n  Then press Enter here. ")
+            git("remote", "add", "origin", f"https://github.com/{full}.git", repo=repo)
+        err = push(repo, "Set up")
+        if err:
+            print("  Could not upload:", err, "\n  Fix that, then run setup.bat again.")
+            return
+        if gh:
+            subprocess.run([gh, "api", "-X", "POST", f"repos/{full}/pages", "-f", "source[branch]=main",
+                            "-f", "source[path]=/"], capture_output=True)
+        if not page_is_on(name):
+            for _ in range(6 if gh else 0):
+                time.sleep(10)
+                if page_is_on(name):
+                    break
+            else:
+                webbrowser.open(f"https://github.com/{full}/settings/pages")
+                input("  In the page that opened: under Branch choose main, then Save.\n  Then press Enter here. ")
+        print("  Done.")
+    publish("Update library")
+    print(f"\nAll set. Her player: https://{OWNER}.github.io/{NAME}/")
+
+
+def page_is_on(name):
+    try:
+        with urllib.request.urlopen(f"https://{OWNER}.github.io/{name}/README.md", timeout=10) as r:
+            return r.status == 200
+    except OSError:
+        return False
 
 
 # ---------- the jump drive ----------
@@ -313,8 +398,7 @@ def backup_new():
     for stick in usb_sticks():
         if (stick / USB_FOLDER).is_dir():
             try:
-                with lock:
-                    copy_to(stick)
+                copy_to(stick)
                 print(f"  Copied to the jump drive ({stick}).")
             except OSError as err:
                 print(f"  Jump drive copy failed: {err}. Run Copy to jump drive.bat again later.")
@@ -417,8 +501,7 @@ def rip_disc(drive, toc, found, label, stop=None):
     for i, tr in enumerate(tracks, 1):
         tag(TEMP / tr["file"], album, i, len(tracks), tr["title"])
     save_album(TEMP, album)
-    with lock:
-        TEMP.rename(folder_name(title))
+    TEMP.rename(folder_name(title, part_with_room(megabytes(TEMP))))
     return album
 
 
@@ -436,6 +519,8 @@ def run(drive, do_publish=True):
     pub.start()
     stop, count = threading.Event(), 0
     AUDIO.mkdir(exist_ok=True)
+    if do_publish and not any((p / ".git").exists() for p in part_dirs()):
+        print("Note: run setup.bat once so new CDs can go online.")
     print("Put in a CD. Press Ctrl+C when you are finished.")
     try:
         while True:
@@ -501,11 +586,13 @@ def name_all():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish"])
+    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup"])
     p.add_argument("--drive"); p.add_argument("--no-publish", action="store_true")
     a = p.parse_args()
     if a.action == "name":
         return name_all()
+    if a.action == "setup":
+        return setup()
     if a.action == "usb":
         return usb()
     if a.action == "publish":

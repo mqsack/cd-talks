@@ -53,7 +53,7 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],a=
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const clock=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
 const long=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
-const url=(t,i)=>new URL('audio/'+encodeURIComponent(t.folder)+'/'+encodeURIComponent(t.tracks[i].file),location.href).href;
+const url=(t,i)=>new URL('../cd-talks-'+t.part+'/'+encodeURIComponent(t.folder)+'/'+encodeURIComponent(t.tracks[i].file),location.href).href;
 const total=t=>t.tracks.reduce((n,x)=>n+x.seconds,0),before=(t,i)=>t.tracks.slice(0,i).reduce((n,x)=>n+x.seconds,0);
 let S={at:{},last:null,speed:1};try{S={...S,...JSON.parse(localStorage.getItem('talks-v1')||'{}')}}catch{}
 const store=()=>{try{localStorage.setItem('talks-v1',JSON.stringify(S))}catch{}};
@@ -110,7 +110,7 @@ $('#keep').onclick=async()=>{
   const t=shown;if(saving)return;const c=await caches.open(STORE);
   if(await kept(t)){for(let n=0;n<t.tracks.length;n++)await c.delete(url(t,n));return keepLabel()}
   saving=t;keepLabel();navigator.storage?.persist?.();let ok=true;
-  try{for(let n=0;n<t.tracks.length;n++){if(shown===t)$('#note').textContent=`Saving part ${n+1} of ${t.tracks.length}. Keep this open.`;if(await c.match(url(t,n)))continue;const r=await fetch(url(t,n));if(!r.ok)throw 0;await c.put(url(t,n),new Response(await r.blob(),{headers:{'Content-Type':'audio/mpeg'}}))}}catch{ok=false}
+  try{for(let n=0;n<t.tracks.length;n++){if(shown===t)$('#note').textContent=`Saving part ${n+1} of ${t.tracks.length}. Keep this open.`;if(await c.match(url(t,n)))continue;const r=await fetch(url(t,n));if(!r.ok)throw 0;const size=+r.headers.get('Content-Length'),bits=[],rd=r.body.getReader();let got=0;for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);got+=value.length;if(size&&shown===t)$('#note').textContent=`Saving part ${n+1} of ${t.tracks.length}, ${Math.min(100,Math.round(100*got/size))}%. Keep this open.`}if(size&&got<size)throw 0;await c.put(url(t,n),new Response(new Blob(bits),{headers:{'Content-Type':'audio/mpeg'}}))}}catch{ok=false}
   saving=null;if(shown===t){await keepLabel();if(!ok)$('#note').textContent='Could not save it all. Check the connection and space, then try again.'}
 };
 $('#back').onclick=()=>{location.hash=''};$('#start').onclick=()=>{if(cur===shown&&!a.ended){if(a.paused)play()}else resume(shown)};$('#carry').onclick=()=>resume(talks.find(t=>t.id===S.last));

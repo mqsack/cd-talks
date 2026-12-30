@@ -1,3 +1,2 @@
 lameenc
 mutagen
-numpy

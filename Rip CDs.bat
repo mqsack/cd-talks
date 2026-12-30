@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-py -c "import lameenc, mutagen, numpy" 2>nul || py -m pip install -r requirements.txt || goto bad
+py -c "import lameenc, mutagen" 2>nul || py -m pip install -r requirements.txt || goto bad
 py rip.py %*
 pause
 exit /b
