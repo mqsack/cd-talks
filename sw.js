@@ -1,5 +1,5 @@
 // Lets the player open with no signal. Saved talks live in the "talks" cache, which index.html fills and reads.
-const SHELL = 'shell-v2';
+const SHELL = 'shell-v3';
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', 'library.json', 'manifest.json', 'icon.png'])).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
