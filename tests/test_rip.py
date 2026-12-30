@@ -117,13 +117,15 @@ with tempfile.TemporaryDirectory() as d:
     rip.clean_track = fake; rip.SITE_LIMIT_MB = 900
     before = {a["id"]: (f / a["tracks"][0]["file"]).read_bytes() for a, f in rip.albums()}
     Late.act = typed; rip.Label = Late; drive = Fake(); drive.discs = [one(850)]; rip.run(drive, True, True)
+    assert len(calls) == 1, "ripping only cleans new CDs"
+    w = threading.Thread(target=rip.background, args=((q := rip.queue.Queue()), True, True, True)); w.start(); q.put(None); w.join(120)
     assert "originals" in str(calls[0]) and "Late" in str(calls[0]), calls[0]
     assert all(a["cleaned"] == rip.CLEANER for a, _ in rip.albums()) and len(rip.albums()) == len(before) + 1
     kept = {json.loads(q.read_text("utf-8"))["id"]: q.parent for q in rip.ORIGINALS.glob("*/album.json")}
     assert all((kept[k] / "01.mp3").read_bytes()[-2000:] == v[-2000:] for k, v in before.items()), "originals kept"
     assert not any((f / "01.mp3").read_bytes().endswith(b"CLEAN") for f in kept.values()) and not rip.WORK.exists()
     assert len(library()) == len(rip.albums()) and not rip.waiting() and "originals" not in tree("main")
-    n = len(calls); w = threading.Thread(target=rip.background, args=((q := rip.queue.Queue()), True, True)); w.start(); q.put(None); w.join(60)
+    n = len(calls); w = threading.Thread(target=rip.background, args=((q := rip.queue.Queue()), True, True, True)); w.start(); q.put(None); w.join(60)
     assert len(calls) == n and not w.is_alive(), "nothing is cleaned twice"
     def broken(src, dst): raise OSError("no good")
     rip.clean_track = broken; drive = Fake(); drive.discs = [one(860)]; rip.run(drive, True, True)

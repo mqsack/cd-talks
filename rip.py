@@ -452,11 +452,11 @@ def keep_original(album, folder):
 failed = set()  # discs that could not be cleaned this time
 
 
-def next_job(cleaning):
-    """New CDs first, then the ones that are online but not cleaned yet."""
+def next_job(cleaning, older):
+    """New CDs first. With older, also the ones that are online but not cleaned yet."""
     for a, f in waiting():
         return a, f, True
-    if cleaning:
+    if cleaning and older:
         for a, f in albums():
             if a.get("cleaned") != CLEANER and a["id"] not in failed:
                 return a, f, False
@@ -493,6 +493,7 @@ def prepare(album, folder, new, cleaning):
     else:
         for f in sorted(WORK.iterdir(), key=lambda f: f.name == "album.json"):
             os.replace(f, folder / f.name)
+        shutil.rmtree(WORK, ignore_errors=True)
     if cleaning:
         print(f"  Cleaned {full_name(album)} in {(time.monotonic() - began) / 60:.0f} min.")
     return ("Clean " if not new else "Add ") + full_name(album)
@@ -818,7 +819,7 @@ def rip_disc(drive, toc, label, series="", suggested="", stop=None):
     return album
 
 
-def background(jobs, do_publish, cleaning):
+def background(jobs, do_publish, cleaning, older=False):
     """Clean, copy to the jump drive and upload, one thing at a time, until told to finish and nothing is left."""
     closing = False
     while True:
@@ -828,7 +829,7 @@ def background(jobs, do_publish, cleaning):
         except queue.Empty:
             message = None
         try:
-            job = next_job(cleaning)
+            job = next_job(cleaning, older)
             if job:
                 message = prepare(*job, cleaning) or message
             elif closing and not message:
@@ -846,8 +847,8 @@ def background(jobs, do_publish, cleaning):
             time.sleep(5)
 
 
-def finish(jobs, worker):
-    left = len(waiting()) + sum(a.get("cleaned") != CLEANER for a, _ in albums()) if cleaner_path().exists() else len(waiting())
+def finish(jobs, worker, older=False):
+    left = len(waiting()) + (sum(a.get("cleaned") != CLEANER for a, _ in albums()) if older else 0)
     if left:
         print(f"{left} CD{'' if left == 1 else 's'} still to clean and upload. Leave this open and it carries on by itself.\n"
               "Or press Ctrl+C again to stop now; it picks up where it left off next time.")
@@ -968,9 +969,9 @@ def main():
         if not get_cleaner():
             return
         jobs = queue.Queue()
-        worker = threading.Thread(target=background, args=(jobs, not a.no_publish, True), daemon=True)
+        worker = threading.Thread(target=background, args=(jobs, not a.no_publish, True, True), daemon=True)
         worker.start()
-        return finish(jobs, worker)
+        return finish(jobs, worker, True)
     if a.action == "hide-email":
         return hide_email()
     if a.action == "usb":
