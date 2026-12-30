@@ -1,6 +1,21 @@
 {
  "albums": [
   {
+   "id": "02TOAidx.pZgRsbCjHrIJTzwUNQ-",
+   "title": "Patricia Hansen 1",
+   "speaker": "Patricia Hansen",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 3703
+    }
+   ],
+   "series": "KSA February 2005",
+   "part": 1,
+   "folder": "KSA February 2005 - Patricia Hansen 1"
+  },
+  {
    "id": "QaHh9nTZfrjrlSkPpOub9Af4r0U-",
    "title": "Dr. Shekar 1",
    "speaker": "Dr. Shekar",
