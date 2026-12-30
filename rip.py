@@ -8,13 +8,14 @@
 Options: --drive E   --no-publish
 """
 import argparse, base64, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, webbrowser
-import urllib.error, urllib.request
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
 KBPS = 128           # stereo, constant bit rate. About 58 MB an hour, 71 MB for a full 74-minute CD.
 SITE_LIMIT_MB = 900  # GitHub Pages sites can hold 1 GB, so the audio is split over several repos
 PARTS = 3            # made by setup: room for about 36 full CDs
+EMAIL = "269340893+mqsack@users.noreply.github.com"  # keeps the real address out of public commits
 OWNER, NAME = "mqsack", "cd-talks"  # audio repos are cd-talks-1, cd-talks-2 and so on
 SECTOR = 2352        # bytes of audio in one CD sector, 75 sectors a second
 CHUNK = 20           # sectors per read. Windows allows about 27.
@@ -48,7 +49,7 @@ class Toc:
 
 class Drive:
     """A CD drive on Windows, read directly. No admin rights needed."""
-    READ_TOC, RAW_READ, EJECT = 0x24000, 0x2403E, 0x2D4808
+    READ_TOC, RAW_READ, EJECT, SET_SPEED = 0x24000, 0x2403E, 0x2D4808, 0x24060
 
     def __init__(self, letter):
         from ctypes import wintypes as w
@@ -102,6 +103,20 @@ class Drive:
             raise OSError("short read")
         return data
 
+    def full_speed(self):
+        """Ask for the fastest read speed. Some drives ignore this, which is fine."""
+        try:
+            self._io(self.SET_SPEED, bytes(4) + b"\xff" * 4 + bytes(4), 0)
+        except OSError:
+            pass
+
+    def present(self):
+        try:
+            self._io(self.READ_TOC, None, 804)
+            return True
+        except OSError:
+            return False
+
     def eject(self):
         try:
             if self.h is None:
@@ -120,6 +135,43 @@ def parse_toc(raw):
         starts.append((d[5] * 60 + d[6]) * 75 + d[7] - 150)
         controls.append(d[1] & 15)
     return Toc(first, last, starts[:-1], controls[:-1], starts[-1])
+
+
+def read_ahead(drive, start, end):
+    """Yields (audio, bad sectors), reading in its own thread so the disc never waits for the encoder."""
+    pipe, quit_ = queue.Queue(200), threading.Event()  # about 9 MB
+
+    def put(x):
+        while not quit_.is_set():
+            try:
+                return pipe.put(x, timeout=.5)
+            except queue.Full:
+                pass
+
+    def reader():
+        try:
+            s = start
+            while s < end and not quit_.is_set():
+                n = min(CHUNK, end - s)
+                pcm, bad = read_careful(drive, s, n)
+                if bad == n and not drive.present():
+                    raise OSError("the CD came out or the drive was unplugged")
+                put((pcm, bad))
+                s += n
+            put(None)
+        except BaseException as err:
+            put(err)
+
+    t = threading.Thread(target=reader, daemon=True)
+    t.start()
+    try:
+        while (x := pipe.get()) is not None:
+            if isinstance(x, BaseException):
+                raise x
+            yield x
+    finally:
+        quit_.set()
+        t.join()  # the next track must not start while this one is still reading
 
 
 def read_careful(drive, sector, count):
@@ -154,42 +206,50 @@ def rip_track(drive, start, end, path, tick):
     enc.set_bit_rate(KBPS); enc.set_in_sample_rate(44100); enc.set_channels(2); enc.set_quality(2); enc.silence()
     bad = 0
     with open(path, "wb") as f:
-        s = start
-        while s < end:
-            n = min(CHUNK, end - s)
-            pcm, b = read_careful(drive, s, n)
+        for pcm, b in read_ahead(drive, start, end):
             bad += b
             f.write(enc.encode(pcm))
-            s += n
-            tick(n)
+            tick(len(pcm) // SECTOR)
         f.write(enc.flush())
     return bad
+
+
+def full_name(album):
+    return " - ".join(x for x in (album.get("series"), album["title"]) if x)
 
 
 def tag(path, album, number, total, title):
     from mutagen.id3 import ID3, TALB, TIT2, TPE1, TRCK
     t = ID3()
-    t.add(TIT2(3, title)); t.add(TALB(3, album["title"])); t.add(TPE1(3, album["speaker"] or "Talks"))
-    t.add(TRCK(3, f"{number}/{total}"))
+    # a car screen often shows only the track title, so it carries the talk's name
+    t.add(TIT2(3, album["title"] if total == 1 else f"{album['title']}, {title}")); t.add(TALB(3, full_name(album)))
+    t.add(TPE1(3, album["speaker"] or album.get("series") or "Talks")); t.add(TRCK(3, f"{number}/{total}"))
     t.save(path, v2_version=3)
 
 
-def lookup(disc_id):
-    """Ask MusicBrainz for this exact disc. Most CDs of talks are not listed, and that is fine."""
-    url = f"https://musicbrainz.org/ws/2/discid/{disc_id}?inc=recordings+artist-credits&fmt=json"
-    req = urllib.request.Request(url, headers={"User-Agent": "cd-talks/1.0 (https://github.com/mqsack)"})
-    try:
-        with urllib.request.urlopen(req, timeout=8) as r:
-            data = json.load(r)
-        for rel in data.get("releases", []):
-            for m in rel["media"]:
-                if any(d["id"] == disc_id for d in m.get("discs", [])):
-                    title = rel["title"] + (f" disc {m['position']}" if len(rel["media"]) > 1 else "")
-                    who = "".join(c["name"] + c.get("joinphrase", "") for c in rel.get("artist-credit", []))
-                    return {"title": title, "speaker": who, "tracks": [t["title"] for t in m["tracks"]]}
-    except (OSError, ValueError, KeyError):
-        pass
-    return None
+# ---------- names: "KSA May 2005 / Dr. Shakar 2" is series / speaker and number ----------
+def understand(typed, series=""):
+    """Without a slash the series stays the same as before. "/ Title" means no series."""
+    m = re.match(r"(.*?)\s/\s+(.+)", " " + typed.strip())
+    title = (m[2] if m else typed).strip()
+    n = re.match(r"(.+?)\s+#?\d{1,3}$", title)
+    return {"series": m[1].strip() if m else series, "title": title, "speaker": n[1] if n else ""}
+
+
+def last_named():
+    """The most recent titled CD, from either drive: (series, suggested next title)."""
+    done = [a for a, _ in albums() if a["named"]]
+    if not done:
+        return "", ""
+    a = max(done, key=lambda a: a["added"])
+    taken = {x["title"] for x in done if x.get("series") == a.get("series")}
+    n = re.match(r"(.+?\s+#?)(\d{1,3})$", a["title"])
+    if not n:
+        return a.get("series", ""), ""
+    k = int(n[2]) + 1
+    while f"{n[1]}{k}" in taken:
+        k += 1
+    return a.get("series", ""), f"{n[1]}{k}"
 
 
 # ---------- the library ----------
@@ -224,7 +284,7 @@ def folder_name(title, part):
 def albums():
     found = [(json.loads(p.read_text("utf-8")), p.parent) for p in AUDIO.glob("*/*/album.json")]
     natural = lambda s: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
-    return sorted(found, key=lambda a: natural(a[0]["title"]))
+    return sorted(found, key=lambda a: (not a[0].get("series"), natural(a[0].get("series", "")), natural(a[0]["title"])))
 
 
 def save_album(folder, album):
@@ -237,21 +297,19 @@ def build_library():
     for p in part_dirs():
         r = git("ls-tree", "-r", "--name-only", "-z", "origin/main", repo=p) if (p / ".git").exists() else None
         online[p] = set(r.stdout.split("\0")) if r and not r.returncode else set()
-    out = [{**{k: a[k] for k in ("id", "title", "speaker", "tracks")}, "part": int(f.parent.name), "folder": f.name}
+    out = [{**{k: a[k] for k in ("id", "title", "speaker", "tracks")}, "series": a.get("series", ""), "part": int(f.parent.name), "folder": f.name}
            for a, f in albums() if f"{f.name}/album.json" in online[f.parent]]
     (ROOT / "library.json").write_text(json.dumps({"albums": out}, indent=1, ensure_ascii=False), "utf-8")
     return out
 
 
-def rename(folder, title, speaker=None):
+def rename(folder, typed, series=""):
     album = json.loads((folder / "album.json").read_text("utf-8"))
-    album["title"], album["named"] = title, True
-    if speaker is not None:
-        album["speaker"] = speaker
+    album.update(understand(typed, series), named=True)
     for i, t in enumerate(album["tracks"], 1):
         tag(folder / t["file"], album, i, len(album["tracks"]), t["title"])
     save_album(folder, album)
-    new = folder_name(title, folder.parent)
+    new = folder_name(full_name(album), folder.parent)
     folder.rename(new)
     return new
 
@@ -259,7 +317,7 @@ def rename(folder, title, speaker=None):
 # ---------- publishing ----------
 def git(*args, repo=None):
     for _ in range(20):
-        r = subprocess.run(["git", "-C", str(repo or ROOT), *args], capture_output=True, text=True,
+        r = subprocess.run(["git", "-C", str(repo or ROOT), "-c", "core.compression=0", "-c", f"user.email={EMAIL}", *args], capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
         if not (r.returncode and "index.lock" in r.stderr):
             break
@@ -278,9 +336,15 @@ def push(repo, message, *paths):
             return (r.stderr or r.stdout).strip()[-300:]
     r = git("rev-list", "--count", "origin/main..HEAD", repo=repo)
     if r.returncode or r.stdout.strip() != "0":
-        r = git("push", "-u", "origin", "HEAD:main", repo=repo)
-        if r.returncode:
-            return r.stderr.strip()[-300:]
+        # Git's default buffer is 1 MB and GitHub can cut off a larger upload sent in pieces, so send it whole.
+        # Same setting as the dane-music repos.
+        # The second try uses the older HTTP version, which some routers and security software handle better.
+        for extra in ([], ["-c", "http.version=HTTP/1.1"]):
+            r = git("-c", "http.postBuffer=524288000", *extra, "push", "-u", "origin", "HEAD:main", repo=repo)
+            if not r.returncode:
+                return None
+        (ROOT / "upload-error.txt").write_text(f"{datetime.now()} {repo}\n{r.stderr}", "utf-8")
+        return r.stderr.strip()[-300:]
     return None
 
 
@@ -294,7 +358,8 @@ def publish(message):
                 print(f"  Upload of audio part {p.name} did not work: {err}\n"
                       "  The MP3s are safe here. It is tried again after the next CD, or run: py rip.py publish")
     build_library()
-    err = push(ROOT, message, "library.json")
+    player = [n for n in ("library.json", "index.html", "sw.js", "manifest.json", "icon.png", "art") if (ROOT / n).exists()]
+    err = push(ROOT, message, *player)
     if err:
         ok = False
         print(f"  The player's list was not updated: {err}")
@@ -345,6 +410,37 @@ def setup():
         print("  Done.")
     publish("Update library")
     print(f"\nAll set. Her player: https://{OWNER}.github.io/{NAME}/")
+
+
+def hide_email():
+    """Rewrite the authors of old commits to the private address and replace them on GitHub. Files are not touched."""
+    if any(ROOT.glob("ripping*")):
+        return print("A ripping window is still open, or a CD is half done. Finish that and close it, then run this again.")
+    if not publish("Update library"):
+        return print("Not everything is uploaded yet, so nothing was changed. Try again after the uploads work.")
+    for repo in [ROOT, *part_dirs()]:
+        name = repo.name if repo == ROOT else f"audio part {repo.name}"
+        err = push(repo, "Update project files")
+        shown = lambda: set(git("log", "--format=%ae%n%ce", "HEAD", repo=repo).stdout.split())
+        if err:
+            print(f"  {name}: skipped, {err}")
+            continue
+        if shown() <= {EMAIL}:
+            print(f"  {name}: already clean")
+            continue
+        before = git("rev-parse", "HEAD", "HEAD^{tree}", repo=repo).stdout.split()
+        r = git("filter-branch", "-f", "--env-filter",
+                f"GIT_AUTHOR_EMAIL='{EMAIL}'; GIT_COMMITTER_EMAIL='{EMAIL}'; export GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL",
+                "HEAD", repo=repo)
+        same = git("rev-parse", "HEAD^{tree}", repo=repo).stdout.strip() == before[1]
+        if not r.returncode and same and shown() <= {EMAIL}:
+            r = git("push", f"--force-with-lease=main:{before[0]}", "origin", "HEAD:main", repo=repo)
+            if not r.returncode:
+                print(f"  {name}: cleaned")
+                continue
+        git("reset", "--soft", before[0], repo=repo)  # back to how it was; the files never changed
+        print(f"  {name}: not changed. {r.stderr.strip()[-300:]}")
+    print("Finished.")
 
 
 def page_is_on(name):
@@ -453,7 +549,7 @@ class Label:
                 print(c, end="", flush=True)
 
 
-def rip_disc(drive, toc, found, label, stop=None):
+def rip_disc(drive, toc, label, series="", suggested="", stop=None):
     """Rip everything to the temp folder, then move it into the library in one step."""
     shutil.rmtree(TEMP, ignore_errors=True)
     TEMP.mkdir()
@@ -467,13 +563,13 @@ def rip_disc(drive, toc, found, label, stop=None):
 
     def work():
         try:
+            drive.full_speed()
             for i, (num, s, e, _) in enumerate(toc.audio):
                 name = f"{i + 1:02d}.mp3"
                 bad = rip_track(drive, s, e, TEMP / name, tick)
                 if bad:
                     state["bad"][i + 1] = bad
-                title = found["tracks"][i] if found and i < len(found["tracks"]) else f"Part {i + 1}"
-                tracks.append({"file": name, "title": title, "seconds": round((e - s) / 75)})
+                tracks.append({"file": name, "title": f"Part {i + 1}", "seconds": round((e - s) / 75)})
         except BaseException as err:
             state["error"] = err
 
@@ -492,16 +588,17 @@ def rip_disc(drive, toc, found, label, stop=None):
         print()
     if state["error"]:
         raise state["error"]
-    typed = label.text.strip()
-    title = typed or (found and found["title"]) or f"Untitled talk {datetime.now():%Y-%m-%d %H%M}"
-    album = {"id": toc.disc_id(), "title": title, "speaker": found["speaker"] if found else "",
-             "named": bool(typed or found), "added": datetime.now().isoformat(timespec="seconds"), "tracks": tracks}
+    typed = label.text.strip() or (suggested if label.done else "")  # Enter alone takes the suggestion
+    names = understand(typed, series) if typed else {
+        "series": "", "title": f"Untitled talk {datetime.now():%Y-%m-%d %H%M}", "speaker": ""}
+    album = {"id": toc.disc_id(), **names, "named": bool(typed),
+             "added": datetime.now().isoformat(timespec="seconds"), "tracks": tracks}
     if state["bad"]:
         album["damaged"] = state["bad"]
     for i, tr in enumerate(tracks, 1):
         tag(TEMP / tr["file"], album, i, len(tracks), tr["title"])
     save_album(TEMP, album)
-    TEMP.rename(folder_name(title, part_with_room(megabytes(TEMP))))
+    TEMP.rename(folder_name(full_name(album), part_with_room(megabytes(TEMP))))
     return album
 
 
@@ -521,6 +618,9 @@ def run(drive, do_publish=True):
     AUDIO.mkdir(exist_ok=True)
     if do_publish and not any((p / ".git").exists() for p in part_dirs()):
         print("Note: run setup.bat once so new CDs can go online.")
+    if do_publish and len(build_library()) < len(albums()):
+        print("Sending CDs that are not online yet. You can start ripping meanwhile.")
+        jobs.put("Add earlier CDs")
     print("Put in a CD. Press Ctrl+C when you are finished.")
     try:
         while True:
@@ -534,30 +634,37 @@ def run(drive, do_publish=True):
                 continue
             have = next((a for a, _ in albums() if a["id"] == toc.disc_id()), None)
             if have:
-                print(f"\nAlready have \"{have['title']}\". Next CD, please.")
+                print(f"\nAlready have \"{full_name(have)}\". Next CD, please.")
                 drive.eject()
                 time.sleep(3)
                 continue
             minutes = sum(e - s for _, s, e, _ in toc.audio) // 75 // 60
             print(f"\nCD found: {len(toc.audio)} tracks, {minutes} minutes. Ripping now.")
-            found = lookup(toc.disc_id())
-            if found:
-                print(f"  Looks like \"{found['title']}\" by {found['speaker']}.")
-            print("  Type a title while it rips" + (" to change that" if found else "") + ", then Enter: ", end="", flush=True)
+            series, suggested = last_named()
+            if series:
+                print(f"  Series: {series}   (to change it, type: New series / Title)")
+                ask = "Title"
+            else:
+                print("  Type it like this:  KSA May 2005 / Dr. Shakar 1")
+                ask = "Series / Title"
+            print(f"  {ask}{f' [Enter = {suggested}]' if suggested else ''}: ", end="", flush=True)
+            began = time.monotonic()
             try:
-                album = rip_disc(drive, toc, found, Label(), stop)
+                album = rip_disc(drive, toc, Label(), series, suggested, stop)
             except OSError as err:
                 print(f"  This CD could not be ripped ({err}). Wipe it and try again.")
                 drive.eject()
                 time.sleep(3)
                 continue
             count += 1
-            print(f"  Saved \"{album['title']}\".")
+            took = time.monotonic() - began
+            print(f"  Ripped in {took / 60:.0f} min ({minutes * 60 / max(took, 1):.0f}x speed).")
+            print(f"  Saved \"{full_name(album)}\".")
             for n, bad in album.get("damaged", {}).items():
                 print(f"  Track {n} has about {max(1, round(bad / 75))}s of damage, left silent. Listen to that one.")
             if not do_publish:
                 build_library()
-            jobs.put(f"Add {album['title']}")
+            jobs.put(f"Add {full_name(album)}")
             drive.eject()
             print("\aReady for the next CD.")
             time.sleep(3)
@@ -577,22 +684,25 @@ def name_all():
         return print("Every CD has a title.")
     for a, f in todo:
         print(f"\n{a['title']}: {len(a['tracks'])} tracks, {sum(t['seconds'] for t in a['tracks']) // 60} min\n  {f / a['tracks'][0]['file']}")
-        title = input("  Title (Enter to skip): ").strip()
-        if title:
-            rename(f, title, input("  Speaker (Enter to skip): ").strip())
+        series = last_named()[0]
+        typed = input(f"  Title, like Dr. Shakar 1{f', in {series}' if series else ''}. Or Series / Title. Enter to skip: ").strip()
+        if typed:
+            rename(f, typed, series)
     backup_new()
     publish("Name talks")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup"])
+    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup", "hide-email"])
     p.add_argument("--drive"); p.add_argument("--no-publish", action="store_true")
     a = p.parse_args()
     if a.action == "name":
         return name_all()
     if a.action == "setup":
         return setup()
+    if a.action == "hide-email":
+        return hide_email()
     if a.action == "usb":
         return usb()
     if a.action == "publish":

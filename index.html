@@ -3,50 +3,83 @@
 <title>Talks</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10202b"><meta name="apple-mobile-web-app-title" content="Talks">
+<meta name="theme-color" content="#14492d"><meta name="apple-mobile-web-app-title" content="Talks">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<link rel="preload" href="art/title.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{color-scheme:dark;--bg:#10202b;--panel:#1b3342;--ink:#f6f4ee;--dim:#b4c4cd;--go:#ffc94d;--safe:env(safe-area-inset-bottom,0px)}
+@font-face{font-family:Yatra;src:url(art/title.woff2);font-display:swap}
+@font-face{font-family:Mukta;src:url(art/text.woff2);font-display:swap}
+@font-face{font-family:Mukta;font-weight:600 700;src:url(art/bold.woff2);font-display:swap}
+:root{color-scheme:light;--ivory:#fff4da;--ink:#2b1a12;--soft:#6a4a35;--green:#14492d;--gold:#f4b63c;--red:#b9401c;--safe:env(safe-area-inset-bottom,0px);--arch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cpath d='M0 116V46C0 37 2 32 8 30C9 22 15 18 22 18C25 11 32 8 38 9C43 8 47 5 50 0C53 5 57 8 62 9C68 8 75 11 78 18C85 18 91 22 92 30C98 32 100 37 100 46V116Z'/%3E%3C/svg%3E")}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+body{margin:0;background:var(--ivory);color:var(--ink);font:18px/1.35 Mukta,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 h1,h2,p,ul,ol{margin:0;padding:0;list-style:none}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:48px;cursor:pointer;text-align:left;touch-action:manipulation}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-svg{display:block;width:30px;height:30px;fill:currentColor}
-main{max-width:680px;margin:auto;padding:20px 20px calc(130px + var(--safe))}
-h1{font-size:34px;line-height:1.1;overflow-wrap:anywhere}.dim,small{color:var(--dim);font-size:15px}small{display:block}
-.row{display:block;width:100%;padding:16px 0;border-bottom:1px solid #ffffff24}.row b{display:block;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
-.row i{display:block;height:4px;margin-top:10px;border-radius:2px;background:linear-gradient(90deg,var(--go) var(--p),#fff3 var(--p))}
-#list{margin-top:16px}#list h2{font-size:17px;color:var(--go);margin:28px 0 2px}#parts .row{display:flex;justify-content:space-between;align-items:center;gap:12px}#parts b{font-size:18px;font-weight:500}#parts .on b{color:var(--go);font-weight:700}
-.acts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
-.pill{min-height:56px;padding:0 24px;border-radius:28px;background:var(--panel);font-weight:600}.solid{background:var(--go);color:#1d1800}
-#note{min-height:22px}
-#bar{position:fixed;inset:auto 0 0;background:var(--panel);padding-bottom:var(--safe)}
-#bar>div{max-width:680px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 20px}
-#open{flex:1;min-height:60px}#open b,#open small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.round{flex:none;display:grid;place-items:center;border-radius:50%;width:64px;height:64px}
-.play{background:var(--go);color:#1d1800}
-#now{position:fixed;inset:0;overflow:auto;background:var(--bg)}
-#now>div{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:12px 24px calc(28px + var(--safe))}
-#now h1{margin-top:auto;font-size:30px}#part{margin:8px 0 20px;font-size:18px;color:var(--dim)}
-#seek{width:100%;height:48px;margin:0;accent-color:var(--go)}
-.ends{display:flex;justify-content:space-between;color:var(--dim);font-size:16px;font-variant-numeric:tabular-nums}
-.keys{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;margin:24px 0}
-.keys .round{width:112px;height:112px}.keys .round svg{width:56px;height:56px}
-.skip{min-height:88px;border-radius:20px;background:var(--panel);text-align:center;font-weight:600;font-size:20px}
-.low{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:auto}.low button{min-height:60px;border-radius:16px;background:var(--panel);text-align:center;font-size:16px}
-#msg{min-height:26px;text-align:center;color:var(--dim)}
-@media(max-height:560px){.keys .round{width:80px;height:80px}.skip{min-height:64px}.keys{margin:10px 0}}
+h1,h2{font-family:Yatra,Georgia,serif;font-weight:400;line-height:1.1;overflow-wrap:anywhere;text-wrap:balance}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:48px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+svg{display:block;width:30px;height:30px;fill:currentColor}img{display:block;width:100%;height:100%;object-fit:cover}
+main{min-height:100vh;padding-bottom:calc(130px + var(--safe))}
+main{position:relative;overflow:hidden}main::after{content:'';position:absolute;z-index:-1;left:50%;bottom:-150px;width:min(560px,130vw);aspect-ratio:1;translate:-50%;opacity:.28;background:url(art/mandala.svg) 50%/contain no-repeat}body{isolation:isolate}
+.top{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:end;color:#fff8e6;background:var(--green);padding:84px 20px 26px;border-bottom:6px solid var(--gold);box-shadow:0 6px 0 var(--red)}
+.top>img{position:absolute;inset:0}.top::after{content:'';position:absolute;inset:0;background:linear-gradient(#0c2b1a33 20%,#0c2b1ae6)}
+.top::before{content:'';position:absolute;z-index:1;inset:0 0 auto;height:74px;background:url(art/garland.svg) 50% 0 repeat-x}
+.top>:not(img){position:relative;z-index:2;width:100%;max-width:720px;margin-inline:auto}
+#home .top{min-height:min(52vh,430px)}#home h1{font-size:60px}#group h1{font-size:40px}.top p{font-size:18px;margin-top:4px}
+.top{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:4px 24px;border-radius:27px;background:var(--gold);color:var(--ink);font-weight:600}
+#carry{margin-top:16px;padding-left:10px;text-align:left;max-width:max-content!important;margin-left:max(0px,(100% - 720px)/2)!important;line-height:1.15}#carry i{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--red);color:#fff8e6}#carry small{display:block;font-weight:400}
+.body{max-width:760px;margin:auto;padding:30px 20px 0}
+.body h2{font-size:27px;color:var(--red);margin:0 0 14px}#talks section+section{margin-top:40px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 18px}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.one{grid-template-columns:minmax(0,340px);justify-content:center}
+.tile{display:block;width:100%;text-align:center}.tile b{display:block;font:400 22px/1.12 Yatra,Georgia,serif;color:var(--green);margin-top:10px;overflow-wrap:anywhere;text-wrap:balance}.tile small{display:block;font-size:16px;color:var(--soft);margin-top:2px}
+.one .tile b{font-size:32px}.one .tile small{font-size:18px}
+.frame{display:block;aspect-ratio:100/116;padding:5px;background:var(--gold);-webkit-mask:var(--arch) 0 0/100% 100%;mask:var(--arch) 0 0/100% 100%;transition:transform .15s}.tile:active .frame{transform:scale(.97)}
+.arch{position:relative;display:block;height:100%;overflow:hidden;-webkit-mask:var(--arch) 0 0/100% 100%;mask:var(--arch) 0 0/100% 100%;background:var(--green)}
+.on .frame{background:var(--red)}
+.num{position:absolute;inset:0;display:grid;place-items:center;padding-top:14%;font:400 84px/1 Yatra,Georgia,serif;color:#fff8e6;background:#0c2b1a70}
+.arch i{position:absolute;left:0;bottom:0;height:9px;background:var(--red)}.arch:has(i)::after{content:'';position:absolute;inset:auto 0 0;height:9px;background:#fff4da66}
+#back{align-self:start;font-weight:600;text-align:left;min-height:44px}
+#save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:34px;padding-top:22px;border-top:3px dotted var(--gold)}#all{background:var(--green);color:#fff8e6}#note{color:var(--soft);font-size:16px}
+#bar{position:fixed;z-index:2;inset:auto 0 0;background:var(--green);color:#fff8e6;border-top:5px solid var(--gold);padding-bottom:var(--safe)}
+#bar>div{max-width:760px;margin:auto;display:flex;align-items:center;gap:12px;padding:8px 16px}
+#open{flex:1;display:flex;align-items:center;gap:12px;min-height:64px;text-align:left}#open img{flex:none;width:52px;height:60px;-webkit-mask:var(--arch) 0 0/100% 100%;mask:var(--arch) 0 0/100% 100%}
+#open span{flex:1}#open b,#open small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#open b{font:400 20px/1.2 Yatra,Georgia,serif}#open small{font-size:15px;color:#e6dcb8}
+.round{flex:none;display:grid;place-items:center;border-radius:50%;width:62px;height:62px;background:var(--gold);color:var(--ink)}
+#now{position:fixed;z-index:3;inset:0;overflow:auto;background:var(--green);color:#fff8e6}
+#now>img{position:fixed;inset:0;opacity:.3}
+#now>div{position:relative;min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) 22px calc(22px + var(--safe))}
+#close{align-self:start;font-weight:600}
+#shrine{position:relative;flex:1 1 220px;min-height:190px;max-height:400px;display:grid;place-items:center;margin:0 -22px}
+#shrine>img{position:absolute;inset:50% auto auto 50%;height:116%;width:auto;aspect-ratio:1;translate:-50% -50%;opacity:.7}.playing #shrine>img{animation:turn 160s linear infinite}@keyframes turn{to{rotate:360deg}}
+#shrine .frame{position:relative;height:min(76%,270px);min-height:160px}
+#now h1{font-size:34px;text-align:center;margin-top:6px}#part{text-align:center;color:#efe3bd}
+#seek{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:4px 0 0;background:linear-gradient(90deg,var(--gold) var(--p,0%),#fff4da55 var(--p,0%)) 50%/100% 8px no-repeat;border-radius:4px}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff8e6;border:6px solid var(--gold)}#seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff8e6;border:6px solid var(--gold)}
+.ends{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;margin:10px 0 14px}.keys .round{width:104px;height:104px}.keys svg{width:54px;height:54px}
+.skip,.low button{border-radius:18px;background:#fff4da24;font-weight:600;text-align:center}.skip{min-height:84px;font-size:20px;line-height:1.15}
+.low{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.low button{min-height:54px;font-size:17px}button:disabled{opacity:.4}
+#msg{min-height:26px;text-align:center;margin-top:6px}
+#parts button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;border-top:1px solid #fff4da40;text-align:left}#parts b{font-weight:400}#parts .on b{font-weight:600;color:var(--gold)}
+#now :focus-visible,#bar :focus-visible,.top :focus-visible{outline-color:#fff}
+@media(max-height:700px){#shrine{min-height:130px;flex-basis:130px}#shrine .frame{min-height:112px}.keys .round{width:84px;height:84px}.skip{min-height:68px}#now h1{font-size:28px}}
+@media(max-height:480px){#shrine{display:none}}
+@media(prefers-reduced-motion:reduce){.playing #shrine>img{animation:none}}
 </style></head><body>
 <svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
-<main id="home"><h1>Talks</h1><p id="count" class="dim">Loading</p><div class="acts" id="resume" hidden><button class="pill solid" id="carry"></button></div><ul id="list"></ul></main>
-<main id="talk" hidden><button id="back" class="dim">All talks</button><h1 id="title"></h1><p id="info" class="dim"></p>
-<div class="acts"><button class="pill solid" id="start"></button><button class="pill" id="keep"></button></div><p id="note" class="dim" role="status"></p><ol id="parts"></ol></main>
-<section id="bar" aria-label="Now playing" hidden><div><button id="open"><b></b><small></small></button><button class="round play"></button></div></section>
-<section id="now" aria-label="Player" hidden><div><button id="close" class="dim">Close</button><h1></h1><p id="part"></p>
+<main id="home"><header class="top"><img src="art/hero.jpg" alt=""><h1>Talks</h1><p id="count">Loading</p>
+<button class="pill" id="carry" hidden><i aria-hidden="true"><svg><use href="#p"/></svg></i><b><small>Continue</small><span></span></b></button></header>
+<div class="body"><ul class="grid" id="series"></ul></div></main>
+<main id="group" hidden><header class="top"><img alt=""><button id="back">Back</button><h1></h1><p id="info"></p></header>
+<div class="body"><div id="talks"></div><div id="save"><button class="pill" id="all"></button><p id="note" role="status"></p></div></div></main>
+<section id="bar" aria-label="Now playing" hidden><div><button id="open"><img class="cover" alt=""><span><b></b><small></small></span></button><button class="round play"></button></div></section>
+<section id="now" aria-label="Player" hidden><img class="cover" alt=""><div><button id="close">Close</button>
+<div id="shrine"><img src="art/mandala.svg" alt=""><span class="frame"><span class="arch"><img class="cover" alt=""></span></span></div>
+<h1></h1><p id="part"></p>
 <input id="seek" type="range" min="0" value="0" aria-label="Position"><div class="ends"><span></span><span></span></div>
 <div class="keys"><button class="skip" id="b15" aria-label="Back 15 seconds">Back<br>15 s</button><button class="round play"></button><button class="skip" id="f30" aria-label="Forward 30 seconds">Skip<br>30 s</button></div>
-<div class="low"><button id="prev">Previous part</button><button id="speed"></button><button id="next">Next part</button></div><p id="msg" role="status"></p></div></section>
+<div class="low"><button id="prev"></button><button id="next"></button><button id="speed"></button><button id="keep"></button></div><p id="msg" role="status"></p><ol id="parts"></ol></div></section>
 <audio id="a" preload="auto"></audio>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],a=$('#a'),STORE='talks',SPEEDS=[1,1.25,1.5,.75];
@@ -57,10 +90,13 @@ const url=(t,i)=>new URL('../cd-talks-'+t.part+'/'+encodeURIComponent(t.folder)+
 const total=t=>t.tracks.reduce((n,x)=>n+x.seconds,0),before=(t,i)=>t.tracks.slice(0,i).reduce((n,x)=>n+x.seconds,0);
 let S={at:{},last:null,speed:1};try{S={...S,...JSON.parse(localStorage.getItem('talks-v1')||'{}')}}catch{}
 const store=()=>{try{localStorage.setItem('talks-v1',JSON.stringify(S))}catch{}};
-let talks=[],cur=null,i=0,want=0,shown=null,drag=false,saved=0,ahead=null,turn=0;
+let talks=[],cur=null,i=0,want=0,view=null,drag=false,saved=0,ahead=null,turn=0;
 const hasCache='caches' in window;
 
 // ---------- playing: one <audio> element, so it goes on with the phone locked ----------
+// The next thing to play: the next part of this talk, or else the next talk in the same series.
+const place=t=>{const p=S.at[t.id];return p&&!p.done&&t.tracks[p.i]?{t,n:p.i,time:p.time||0}:{t,n:0,time:0}};
+function near(d){if(!cur)return null;if(cur.tracks[i+d])return{t:cur,n:i+d,time:0};const g=group(cur),t=g[g.indexOf(cur)+d];return t?place(t):null}
 // A saved part is played from the phone. The next part is looked up early, because a locked phone may not wait.
 async function local(t,n){if(!hasCache||!t.tracks[n])return null;try{const r=await(await caches.open(STORE)).match(url(t,n));return r?URL.createObjectURL(await r.blob()):null}catch{return null}}
 const drop=x=>{if(x?.src)URL.revokeObjectURL(x.src)};
@@ -69,14 +105,14 @@ async function load(t,n,time,go){
   if(ahead&&ahead.t===t&&ahead.i===n){src=ahead.src;ahead=null}else{drop(ahead);ahead=null;src=await local(t,n);if(my!==turn){drop({src});return}}
   const old=a.src;a.src=src||url(t,n);if(old.startsWith('blob:'))URL.revokeObjectURL(old);
   a.defaultPlaybackRate=a.playbackRate=S.speed;$('#msg').textContent='';if(go)play();remember();paint();
-  const nx=await local(t,n+1);if(my===turn)ahead={t,i:n+1,src:nx};else drop({src:nx});
+  const x=near(1);if(x){const src=await local(x.t,x.n);if(my===turn)ahead={t:x.t,i:x.n,src};else drop({src})}
 }
 function play(){if(navigator.audioSession)navigator.audioSession.type='playback';a.play().catch(e=>{if(e.name==='NotAllowedError')$('#msg').textContent='Tap play to start.'});media()}
-function resume(t){const p=S.at[t.id]||{};let n=p.i||0;if(p.done||!t.tracks[n])return load(t,0,0,true);return load(t,n,p.time||0,true)}
+function resume(t){const p=place(t);return load(t,p.n,p.time,true)}
 const toggle=()=>{if(!a.paused)a.pause();else if(a.error)load(cur,i,want,true);else play()};
 const jump=d=>{const e=a.duration||cur.tracks[i].seconds,x=a.currentTime+d;if(x>=e&&cur.tracks[i+1])load(cur,i+1,0,!a.paused);else if(x<0&&i)load(cur,i-1,Math.max(0,cur.tracks[i-1].seconds+x),!a.paused);else a.currentTime=Math.min(e-.1,Math.max(0,x));tick()};
-const step=d=>{if(d<0&&(a.currentTime>4||!i)){a.currentTime=0;return}if(cur.tracks[i+d])load(cur,i+d,0,!a.paused)};
-a.onended=()=>{if(cur.tracks[i+1])load(cur,i+1,0,true);else{S.at[cur.id]={done:true,i:0,time:0};store();paint()}};
+const step=d=>{if(d<0&&a.currentTime>4){a.currentTime=0;return}const x=near(d);if(x)load(x.t,x.n,x.time,!a.paused);else if(d<0)a.currentTime=0};
+a.onended=()=>{const x=near(1);if(!x||x.t!==cur){S.at[cur.id]={done:true,i:0,time:0};store()}if(x)load(x.t,x.n,x.time,true);else paint()};
 a.onloadedmetadata=()=>{if(want>1&&want<a.duration-1)a.currentTime=want;want=0;tick()};
 a.onplaying=()=>{$('#msg').textContent=''};a.onwaiting=()=>{$('#msg').textContent='Loading'};
 a.onerror=()=>{if(!a.getAttribute('src'))return;want=a.currentTime||want;$('#msg').textContent='No connection for this part. Tap play to try again.';paint()};
@@ -84,41 +120,75 @@ a.onplay=a.onpause=()=>{if(!a.ended)remember();paint()};a.ontimeupdate=()=>{tick
 function remember(){if(!cur||a.ended)return;saved=Date.now();S.last=cur.id;S.at[cur.id]={i,time:want||a.currentTime||0};store()}
 addEventListener('pagehide',remember);
 function media(){const m=navigator.mediaSession;if(!m||!window.MediaMetadata)return;
-  m.metadata=new MediaMetadata({title:cur.title,artist:cur.series||cur.speaker||'Talks',album:cur.tracks[i].title,artwork:[{src:new URL('icon.png',location.href).href,sizes:'512x512',type:'image/png'}]});
+  m.metadata=new MediaMetadata({title:cur.title,artist:cur.series||cur.speaker||'Talks',album:cur.tracks[i].title,artwork:[{src:new URL(photo(cur),location.href).href,sizes:'560x640',type:'image/jpeg'}]});
   for(const[k,f]of Object.entries({play,pause:()=>a.pause(),nexttrack:()=>step(1),previoustrack:()=>step(-1),seekbackward:()=>jump(-15),seekforward:()=>jump(30),seekto:e=>{a.currentTime=e.seekTime}}))try{m.setActionHandler(k,f)}catch{}}
 
 // ---------- on screen ----------
 const share=t=>{const p=S.at[t.id];return!p?0:p.done?100:Math.min(100,100*(before(t,p.i)+p.time)/total(t))};
-const count=n=>n+(n===1?' part':' parts');
-function tick(){if(!cur||drag)return;const d=isFinite(a.duration)&&a.duration||cur.tracks[i].seconds,c=want||a.currentTime;$('#seek').max=Math.floor(d);$('#seek').value=c;$('#seek').setAttribute('aria-valuetext',clock(c)+' of '+clock(d));const[x,y]=all('.ends span');x.textContent=clock(c);y.textContent=clock(d)}
+const group=t=>talks.filter(x=>(x.series||'')===(t.series||''));
+const PHOTOS=14,mix=s=>[...s].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
+const number=t=>(t.title.match(/\s#?(\d{1,3})$/)||[])[1]||'';
+// Same picture for a talk every time. Numbered talks by one speaker step through the set, so neighbours differ.
+const photo=t=>`art/${(mix(t.speaker||t.title)+(+number(t)||0)*3)%PHOTOS}.jpg`;
+const cover=s=>`art/${([...new Set(talks.map(t=>t.series||''))].indexOf(s)*5+6)%PHOTOS}.jpg`; // a series' own picture
+const arch=(src,big='',pct=0)=>{const f=el('span',{className:'arch'},el('img',{src,alt:'',loading:'lazy'}));if(big)f.append(el('span',{className:'num',textContent:big}));if(pct>0&&pct<100){const l=el('i');l.style.width=pct+'%';f.append(l)}return el('span',{className:'frame'},f)};
+const say=n=>n+(n===1?' talk':' talks'),sum=l=>l.reduce((n,t)=>n+total(t),0);
+let have=new Set(); // ids of talks saved on this phone
+function tick(){if(!cur||drag)return;const d=isFinite(a.duration)&&a.duration||cur.tracks[i].seconds,c=want||a.currentTime;$('#seek').max=Math.floor(d);$('#seek').value=c;$('#seek').style.setProperty('--p',100*c/d+'%');$('#seek').setAttribute('aria-valuetext',clock(c)+' of '+clock(d));const[x,y]=all('.ends span');x.textContent=clock(c);y.textContent='-'+clock(d-c)}
 function paint(){
   const on=!a.paused;all('.play').forEach(b=>{b.setAttribute('aria-label',on?'Pause':'Play');b.innerHTML=`<svg aria-hidden="true"><use href="#${on?'s':'p'}"/></svg>`});
-  $('#speed').textContent='Speed '+S.speed+'×';$('#bar').hidden=!cur;
-  if(cur){const p=cur.tracks[i].title;$('#open b').textContent=$('#now h1').textContent=cur.title;$('#open small').textContent=cur.tracks.length>1?p:cur.series||'';$('#part').textContent=[cur.series,cur.tracks.length>1?`${p} of ${cur.tracks.length}`:''].filter(Boolean).join(', ');$('#prev').disabled=false;tick()}
-  const last=talks.find(t=>t.id===S.last);$('#resume').hidden=!last||!!cur||!!S.at[last.id]?.done;if(last)$('#carry').textContent='Continue '+last.title;
-  $('#list').replaceChildren(...talks.flatMap((t,n)=>{const p=share(t),b=el('button',{className:'row',onclick:()=>{location.hash=t.id}},el('b',{textContent:t.title}),el('small',{textContent:[long(total(t)),p>=100?'Finished':''].filter(Boolean).join(', ')}));if(p>0&&p<100){const l=el('i');l.style.setProperty('--p',p+'%');b.append(l)}const li=el('li',{},b),g=t.series||'';return n&&(talks[n-1].series||'')===g||!n&&!g?[li]:[el('li',{},el('h2',{textContent:g||'Other talks'})),li]}));
-  if(shown){$('#title').textContent=shown.title;$('#info').textContent=[shown.series,count(shown.tracks.length),long(total(shown))].filter(Boolean).join(', ');const p=share(shown);$('#start').textContent=p>=100?'Play again':p>0?'Continue':'Play';
-    $('#parts').replaceChildren(...shown.tracks.map((x,n)=>el('li',{},el('button',{className:'row'+(cur===shown&&n===i?' on':''),onclick:()=>load(shown,n,0,true)},el('b',{textContent:x.title}),el('span',{className:'dim',textContent:clock(x.seconds)})))))}
+  document.body.classList.toggle('playing',on);$('#speed').textContent='Speed '+S.speed+'×';$('#bar').hidden=!cur;
+  if(cur){const many=cur.tracks.length>1,p=many?`Part ${i+1} of ${cur.tracks.length}`:'';
+    $('#open b').textContent=$('#now h1').textContent=cur.title;$('#open small').textContent=$('#part').textContent=[cur.series,p].filter(Boolean).join(', ');
+    for(const m of all('.cover'))if(m.getAttribute('src')!==photo(cur))m.src=photo(cur);
+    $('#parts').replaceChildren(...(many?cur.tracks:[]).map((x,n)=>el('li',{},el('button',{className:n===i?'on':'',onclick:()=>load(cur,n,0,true)},el('b',{textContent:x.title}),el('span',{textContent:clock(x.seconds)})))));
+    $('#prev').textContent=many&&i?'Previous part':'Previous';$('#next').textContent=many&&cur.tracks[i+1]?'Next part':'Next talk';$('#next').disabled=!near(1);keepLabel();tick()}
+  const last=talks.find(t=>t.id===S.last);$('#carry').hidden=!last||!!cur||!!S.at[last.id]?.done;if(last)$('#carry span').textContent=last.title;
+  if(view===null){
+    const names=[...new Set(talks.map(t=>t.series||''))];
+    $('#series').replaceChildren(...names.map(s=>{const l=talks.filter(t=>(t.series||'')===s);return el('li',{},el('button',{className:'tile',onclick:()=>{location.hash='s/'+encodeURIComponent(s)}},arch(cover(s)),el('b',{textContent:s||'Other talks'}),el('small',{textContent:say(l.length)+', '+long(sum(l))})))}));
+    $('#series').classList.toggle('one',names.length===1);
+  }else{
+    const l=talks.filter(t=>(t.series||'')===view),who=[...new Set(l.map(t=>t.speaker||''))];
+    $('#group h1').textContent=view||'Other talks';$('#info').textContent=say(l.length)+', '+long(sum(l));$('#group .top img').src=l[0]?cover(view):'art/hero.jpg';
+    $('#talks').replaceChildren(...who.map(w=>el('section',{},...(who.length>1?[el('h2',{textContent:w||'More'})]:[]),el('ul',{className:'grid'},...l.filter(t=>(t.speaker||'')===w).map(t=>{const p=share(t);
+      return el('li',{},el('button',{className:'tile'+(t===cur?' on':''),onclick:()=>{if(cur!==t)resume(t);else if(a.paused)play();location.hash='play'}},arch(photo(t),number(t),p),el('b',{textContent:t.title}),el('small',{textContent:[t===cur&&on?'Playing':p>=100?'Finished':p>0?long(total(t)*(1-p/100))+' left':long(total(t)),have.has(t.id)?'on phone':''].filter(Boolean).join(', ')})))})))));
+  }
 }
-function route(){shown=talks.find(t=>t.id===location.hash.slice(1))||null;$('#home').hidden=!!shown;$('#talk').hidden=!shown;$('#note').textContent='';paint();if(shown)keepLabel();scrollTo(0,0)}
+// #s/<series> is a group, #play is the player over whatever was open, so the phone's Back button works.
+function route(){let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch{}
+  if(h==='play'){if(cur){$('#now').hidden=false;document.body.style.overflow='hidden';return paint()}history.replaceState(null,'',location.pathname);h=''}
+  const was=view,open=!$('#now').hidden;$('#now').hidden=true;document.body.style.overflow='';view=h.startsWith('s/')?h.slice(2):null;
+  $('#home').hidden=view!==null;$('#group').hidden=view===null;paint();if(!open||was!==view)scrollTo(0,0);if(view!==null)keepAll()}
 
-// ---------- saving a talk on the phone ----------
+// ---------- saving on the phone ----------
 let saving=null;
 async function kept(t){if(!hasCache)return false;const c=await caches.open(STORE);for(let n=0;n<t.tracks.length;n++)if(!await c.match(url(t,n)))return false;return true}
-async function keepLabel(){const t=shown,k=await kept(t);if(shown!==t)return;$('#keep').hidden=!hasCache;$('#keep').textContent=saving===t?'Saving':k?'Remove from phone':'Save to phone';if(saving!==t)$('#note').textContent=k?'Saved. Plays without signal.':''}
-$('#keep').onclick=async()=>{
-  const t=shown;if(saving)return;const c=await caches.open(STORE);
-  if(await kept(t)){for(let n=0;n<t.tracks.length;n++)await c.delete(url(t,n));return keepLabel()}
-  saving=t;keepLabel();navigator.storage?.persist?.();let ok=true;
-  try{for(let n=0;n<t.tracks.length;n++){if(shown===t)$('#note').textContent=`Saving part ${n+1} of ${t.tracks.length}. Keep this open.`;if(await c.match(url(t,n)))continue;const r=await fetch(url(t,n));if(!r.ok)throw 0;const size=+r.headers.get('Content-Length'),bits=[],rd=r.body.getReader();let got=0;for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);got+=value.length;if(size&&shown===t)$('#note').textContent=`Saving part ${n+1} of ${t.tracks.length}, ${Math.min(100,Math.round(100*got/size))}%. Keep this open.`}if(size&&got<size)throw 0;await c.put(url(t,n),new Response(new Blob(bits),{headers:{'Content-Type':'audio/mpeg'}}))}}catch{ok=false}
-  saving=null;if(shown===t){await keepLabel();if(!ok)$('#note').textContent='Could not save it all. Check the connection and space, then try again.'}
-};
-$('#back').onclick=()=>{location.hash=''};$('#start').onclick=()=>{if(cur===shown&&!a.ended){if(a.paused)play()}else resume(shown)};$('#carry').onclick=()=>resume(talks.find(t=>t.id===S.last));
-$('#open').onclick=()=>{$('#now').hidden=false;$('#close').focus()};$('#close').onclick=()=>{$('#now').hidden=true;$('#open').focus()};
+async function look(){const s=new Set();for(const t of talks)if(await kept(t))s.add(t.id);have=s;paint();if(view!==null)keepAll()}
+async function drop1(t){const c=await caches.open(STORE);for(let n=0;n<t.tracks.length;n++)await c.delete(url(t,n));have.delete(t.id)}
+async function keep(t,tell){
+  const c=await caches.open(STORE);let done=0;
+  for(let n=0;n<t.tracks.length;n++){if(await c.match(url(t,n))){done+=t.tracks[n].seconds;continue}
+    const r=await fetch(url(t,n));if(!r.ok)throw 0;const size=+r.headers.get('Content-Length'),bits=[],rd=r.body.getReader();let got=0;
+    for(;;){const{done:end,value}=await rd.read();if(end)break;bits.push(value);got+=value.length;if(size)tell(Math.min(99,Math.floor(100*(done+t.tracks[n].seconds*got/size)/total(t))))}
+    if(size&&got<size)throw 0;await c.put(url(t,n),new Response(new Blob(bits),{headers:{'Content-Type':'audio/mpeg'}}));done+=t.tracks[n].seconds}
+  have.add(t.id);
+}
+function keepLabel(){$('#keep').hidden=!hasCache;if(cur&&!saving)$('#keep').textContent=have.has(cur.id)?'Remove from phone':'Save to phone'}
+function keepAll(){const l=talks.filter(t=>(t.series||'')===view),n=l.filter(t=>!have.has(t.id));$('#all').hidden=!hasCache;if(!saving){$('#all').textContent=n.length?`Save ${n.length===l.length?'all':n.length+' more'} to phone`:'Remove from phone';$('#note').textContent=n.length?`About ${Math.round(sum(n)*.016)} MB. Best on Wi-Fi.`:'All saved. These play without signal.'}}
+async function save(list,show){
+  if(saving)return;saving=list;navigator.storage?.persist?.();let ok=true;
+  try{for(let n=0;n<list.length;n++){await keep(list[n],p=>show(list.length>1?`Saving ${n+1} of ${list.length}, ${p}%`:`Saving, ${p}%`));paint()}}catch{ok=false}
+  saving=null;paint();if(view!==null)keepAll();if(!ok){const m='Could not save everything. Check the connection and space, then try again.';$('#note').textContent=m;$('#msg').textContent=m}
+}
+$('#keep').onclick=async()=>{if(saving)return;if(have.has(cur.id)){await drop1(cur);paint()}else save([cur],m=>{$('#keep').textContent=m})};
+$('#all').onclick=async()=>{if(saving)return;const l=talks.filter(t=>(t.series||'')===view),n=l.filter(t=>!have.has(t.id));if(n.length)save(n,m=>{$('#all').textContent=m;$('#note').textContent='Keep this open while it saves.'});else{for(const t of l)await drop1(t);paint();keepAll()}};
+$('#back').onclick=()=>{location.hash=''};$('#carry').onclick=()=>{resume(talks.find(t=>t.id===S.last));location.hash='play'};
+$('#open').onclick=()=>{location.hash='play'};$('#close').onclick=()=>history.back();
 all('.play').forEach(b=>b.onclick=toggle);$('#b15').onclick=()=>jump(-15);$('#f30').onclick=()=>jump(30);$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
 $('#speed').onclick=()=>{S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];a.defaultPlaybackRate=a.playbackRate=S.speed;store();paint()};
-$('#seek').oninput=()=>{drag=true;all('.ends span')[0].textContent=clock($('#seek').value)};$('#seek').onchange=()=>{a.currentTime=+$('#seek').value;drag=false;remember()};
+$('#seek').oninput=()=>{drag=true;all('.ends span')[0].textContent=clock($('#seek').value);$('#seek').style.setProperty('--p',100*$('#seek').value/$('#seek').max+'%')};$('#seek').onchange=()=>{a.currentTime=+$('#seek').value;drag=false;remember()};
 addEventListener('hashchange',route);
-fetch('library.json').then(r=>r.json()).then(d=>{talks=d.albums;$('#count').textContent=talks.length?talks.length+(talks.length===1?' talk':' talks'):'No talks here yet.';route()}).catch(()=>{$('#count').textContent='The list could not load. Check the connection and open this again.'});
+fetch('library.json').then(r=>r.json()).then(d=>{talks=d.albums;$('#count').textContent=talks.length?say(talks.length)+', '+long(sum(talks)):'No talks here yet.';route();if(hasCache)look()}).catch(()=>{$('#count').textContent='The list could not load. Check the connection and open this again.'});
 navigator.serviceWorker?.register('sw.js');
 </script></body></html>

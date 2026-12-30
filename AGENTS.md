@@ -7,10 +7,15 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
 - `id` is the MusicBrainz disc ID. It spots repeat discs and keys saved positions on the phone. Do not change it.
 - Two or more drives: one window (process) per drive, sharing the same folder and git repo.
 - Drives on hand: LG GSA-E40L (own 12 V supply) and MSI UO882 (USB powered). Neither has been tested with this code yet.
+- Names: `series` (KSA May 2005), `title` (Dr. Shakar 2), `speaker` (title without its number). See `understand()`.
+  These CDs are in no online database, so there is no lookup.
 - Rips go to `ripping-<drive>/` (ignored by git) and move to `audio/` only when complete, so half a CD is never published.
 - The ripper reads the drive with Windows IOCTLs through ctypes. No admin rights and no external ripper.
 - Nothing may block the loop: a missing title, no internet or a failed push must not stop the next CD.
 - 128 kbps stereo, constant bit rate (Matt asked for better than 48). Constant matters: seeking is wrong in Safari without it.
+- Look: reused from Matt's `Ayurveda-PPT` deck (ivory, forest green, marigold, coral, nature photos) with an old-school ashram feel:
+  temple arches, marigold garland, mandala, lotus. Files are in `art/`, credits in `art/CREDITS.md`. If you change one, bump `SHELL` in `sw.js`.
+- Screens: series tiles, then that series' talks grouped by speaker, then the player. At the end of a talk the next one in the series starts.
 - Player: one `<audio>` element, and the next part is prepared early, so it goes on with the phone locked. Buttons are large because it is used in a car.
 - Only publish material the owner has the right to share. The repo is public.
 

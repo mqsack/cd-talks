@@ -7,7 +7,8 @@ The talks are freeware. Everything here, the MP3s included, is public.
 ## Using it
 
 1. Once: double-click `setup.bat`. It creates the GitHub repos (one for the player, three for the audio) and turns on the web pages.
-2. Double-click `Rip CDs.bat` and put in a CD. Type the title from the label while it rips, if you like.
+2. Double-click `Rip CDs.bat` and put in a CD. While it rips, type the name as `KSA May 2005 / Dr. Shakar 1`
+   (series, slash, title). The series is remembered, and Enter alone takes the suggested next number.
 3. When the tray opens, put in the next one. Each CD goes online by itself. Ctrl+C when finished.
    With two drives plugged in, each gets its own window and they rip at the same time.
 
