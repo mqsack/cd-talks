@@ -20,6 +20,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px;margin-top:26px}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.grid.one{grid-template-columns:minmax(0,1fr)}
 .tile{display:block;width:100%}.tile img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:var(--panel)}.one .tile img{aspect-ratio:2/1}.tile b{display:block;margin-top:9px;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){.tile img{filter:brightness(.72)}}
+#reset{display:block;margin-top:44px;color:var(--dim);font-size:16px;text-decoration:underline;text-underline-offset:4px}
 #talks section{margin-top:26px}#talks h2{font-size:20px;margin-bottom:4px}
 .row{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line)}.row>span:last-child{flex:1}.row b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
 .num{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:14px;font-size:26px;font-weight:600;background:var(--c)}.num svg{width:26px;height:26px}
@@ -46,7 +47,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 <svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
 <main id="home"><h1>Talks</h1><p id="count" class="dim">Loading</p>
 <button class="pill" id="carry" hidden><i aria-hidden="true"><svg><use href="#p"/></svg></i><b><small>Continue</small><span></span></b></button>
-<ul class="grid" id="series"></ul></main>
+<ul class="grid" id="series"></ul><button id="reset" hidden>Reset listening progress</button></main>
 <main id="group" hidden><button class="nav" id="back"><svg aria-hidden="true"><use href="#left"/></svg>Home</button><h1></h1><p id="info" class="dim"></p>
 <div id="talks"></div><div id="save"><button class="pill" id="all"></button><p id="note" role="status"></p></div></main>
 <section id="bar" aria-label="Now playing" hidden><div><button id="open"><b></b><small></small></button><button class="round play"></button></div></section>
@@ -63,8 +64,9 @@ const clock=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math
 const long=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
 const url=(t,i)=>new URL('../cd-talks-'+t.part+'/'+encodeURIComponent(t.folder)+'/'+encodeURIComponent(t.tracks[i].file),location.href).href;
 const total=t=>t.tracks.reduce((n,x)=>n+x.seconds,0),before=(t,i)=>t.tracks.slice(0,i).reduce((n,x)=>n+x.seconds,0);
-let S={at:{},last:null,speed:1};try{S={...S,...JSON.parse(localStorage.getItem('talks-v1')||'{}')}}catch{}
-const store=()=>{try{localStorage.setItem('talks-v1',JSON.stringify(S))}catch{}};
+let S={at:{},last:null,speed:1};try{S={...S,...JSON.parse(localStorage.getItem('talks-v2')||'{}')}}catch{}
+try{localStorage.removeItem('talks-v1')}catch{} // positions from testing, before 30 Dec 2026
+const store=()=>{try{localStorage.setItem('talks-v2',JSON.stringify(S))}catch{}};
 let talks=[],cur=null,i=0,want=0,view=null,drag=false,saved=0,ahead=null,turn=0;
 const hasCache='caches' in window;
 
@@ -119,6 +121,7 @@ function paint(){
     $('#prev').textContent=many&&i?'Previous part':'Previous';$('#next').textContent=many&&cur.tracks[i+1]?'Next part':'Next talk';$('#next').disabled=!near(1);keepLabel();tick()}
   const last=talks.find(t=>t.id===S.last);$('#carry').hidden=!last||!!cur||!!S.at[last.id]?.done;if(last)$('#carry span').textContent=last.title;
   if(view===null){
+    $('#reset').hidden=!Object.keys(S.at).length;
     const names=[...new Set(talks.map(t=>t.series||''))];
     $('#series').replaceChildren(...names.map(s=>{const l=talks.filter(t=>(t.series||'')===s);return el('li',{},el('button',{className:'tile',onclick:()=>{location.hash='s/'+encodeURIComponent(s)}},el('img',{src:cover(s),alt:''}),el('b',{textContent:s||'Other talks'}),el('small',{textContent:say(l.length)+', '+long(sum(l))})))}));
     $('#series').classList.toggle('one',names.length===1);
@@ -159,6 +162,10 @@ async function save(list,show){
 }
 $('#keep').onclick=async()=>{if(saving)return;if(have.has(cur.id)){await drop1(cur);paint()}else save([cur],m=>{$('#keep').textContent=m})};
 $('#all').onclick=async()=>{if(saving)return;const l=talks.filter(t=>(t.series||'')===view),n=l.filter(t=>!have.has(t.id));if(n.length)save(n,m=>{$('#all').textContent=m;$('#note').textContent='Keep this open while it saves.'});else{for(const t of l)await drop1(t);paint();keepAll()}};
+// Clears positions on this phone only. Asks once more, because it cannot be undone. Saved talks stay.
+let sure=0;$('#reset').onclick=()=>{const b=$('#reset');
+  if(Date.now()>sure){sure=Date.now()+5000;b.textContent='Tap again to clear progress on every talk';setTimeout(()=>{b.textContent='Reset listening progress'},5000);return}
+  sure=0;turn++;cur=null;want=0;drop(ahead);ahead=null;a.pause();a.removeAttribute('src');a.load();S.at={};S.last=null;store();b.textContent='Reset listening progress';paint()};
 $('#back').onclick=()=>{location.hash=''};$('#carry').onclick=()=>{resume(talks.find(t=>t.id===S.last));location.hash='play'};
 $('#open').onclick=()=>{location.hash='play'};$('#close').onclick=()=>history.back();
 all('.play').forEach(b=>b.onclick=toggle);$('#b15').onclick=()=>jump(-15);$('#f30').onclick=()=>jump(30);$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
