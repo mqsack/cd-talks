@@ -1,0 +1,19 @@
+# CD talks
+
+Rips CDs of talks to MP3 and publishes them to a phone player: **https://mqsack.github.io/cd-talks/**
+
+The talks are freeware. Everything here, the MP3s included, is public.
+
+## Using it
+
+1. Once: double-click `setup.bat`. It creates the GitHub repo and turns on the web page.
+2. Double-click `Rip CDs.bat` and put in a CD. Type the title from the label while it rips, if you like.
+3. When the tray opens, put in the next one. Each CD goes online by itself. Ctrl+C when finished.
+   With two drives plugged in, each gets its own window and they rip at the same time.
+
+`py rip.py name` gives titles to CDs you skipped. A CD you already have is recognised and ejected.
+
+**Jump drive backup:** plug it in and double-click `Copy to jump drive.bat`. After that, each new CD is copied to it
+as well whenever it is plugged in. Nothing on the drive is ever deleted.
+
+On her phone: open the link, then Add to Home Screen. "Save to phone" on a talk makes it play without signal.

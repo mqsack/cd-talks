@@ -1,0 +1,529 @@
+"""Rip CDs of talks to MP3, one after another, and publish them to the player.
+
+  py rip.py           rip every disc put in the drive, until Ctrl+C
+  py rip.py name      give proper titles to CDs that were ripped without one
+  py rip.py usb       copy every talk to a jump drive, now and after each new CD
+  py rip.py publish   rebuild library.json and push to GitHub
+Options: --drive E   --no-publish
+"""
+import argparse, base64, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time
+import urllib.error, urllib.request
+from datetime import datetime
+from pathlib import Path
+
+KBPS = 48            # one channel, plenty for speech. About 22 MB an hour, so 30 full CDs fit on one site.
+SITE_LIMIT_MB = 900  # GitHub Pages sites can hold 1 GB
+SECTOR = 2352        # bytes of audio in one CD sector, 75 sectors a second
+CHUNK = 20           # sectors per read. Windows allows about 27.
+ROOT = Path(__file__).resolve().parent
+AUDIO, TEMP = ROOT / "audio", ROOT / "ripping"
+
+
+# ---------- the disc ----------
+class Toc:
+    """tracks: list of (number, first sector, end sector, is_audio)"""
+    def __init__(self, first, last, starts, controls, leadout):
+        self.first, self.last, self.tracks = first, last, []
+        ends = starts[1:] + [leadout]
+        for i, (s, e) in enumerate(zip(starts, ends)):
+            audio = not controls[i] & 4
+            if audio and i + 1 < len(starts) and controls[i + 1] & 4:
+                e -= 11400  # gap before the data session on an enhanced CD
+            self.tracks.append((first + i, s, e, audio))
+        self.audio = [t for t in self.tracks if t[3]]
+
+    def disc_id(self):
+        """MusicBrainz disc ID. Also how we recognise a disc we already have."""
+        nums = [0] * 100
+        nums[0] = self.audio[-1][2] + 150
+        for n, s, _, _ in self.audio:
+            nums[n] = s + 150
+        text = "%02X%02X" % (self.audio[0][0], self.audio[-1][0]) + "".join("%08X" % n for n in nums)
+        code = base64.b64encode(hashlib.sha1(text.encode()).digest()).decode()
+        return code.translate(str.maketrans("+/=", "._-"))
+
+
+class Drive:
+    """A CD drive on Windows, read directly. No admin rights needed."""
+    READ_TOC, RAW_READ, EJECT = 0x24000, 0x2403E, 0x2D4808
+
+    def __init__(self, letter):
+        from ctypes import wintypes as w
+        self.letter = letter
+        self.k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.k.CreateFileW.restype = w.HANDLE
+        self.k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+        self.k.DeviceIoControl.argtypes = [w.HANDLE, w.DWORD, w.LPVOID, w.DWORD, w.LPVOID, w.DWORD,
+                                           ctypes.POINTER(w.DWORD), w.LPVOID]
+        self.k.CloseHandle.argtypes = [w.HANDLE]
+        self.h = None
+
+    @staticmethod
+    def find(kind=5):  # 5 is a CD drive, 2 a jump drive
+        k = ctypes.windll.kernel32
+        return [c for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                if k.GetLogicalDrives() >> i & 1 and k.GetDriveTypeW(f"{c}:\\") == kind]
+
+    def open(self):
+        self.close()
+        h = self.k.CreateFileW(rf"\\.\{self.letter}:", 0x80000000, 3, None, 3, 0, None)
+        if h in (None, ctypes.c_void_p(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
+        self.h = h
+
+    def close(self):
+        if self.h is not None:
+            self.k.CloseHandle(self.h)
+            self.h = None
+
+    def _io(self, code, data, size):
+        out, got = ctypes.create_string_buffer(size or 1), ctypes.c_ulong()
+        if not self.k.DeviceIoControl(self.h, code, data, len(data) if data else 0,
+                                      out if size else None, size, ctypes.byref(got), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return out.raw[:got.value]
+
+    def toc(self):
+        """The table of contents, or None while there is no disc."""
+        try:
+            self.open()
+            return parse_toc(self._io(self.READ_TOC, None, 804))
+        except OSError:
+            self.close()
+            return None
+
+    def read(self, sector, count):
+        req = (sector * 2048).to_bytes(8, "little") + count.to_bytes(4, "little") + (2).to_bytes(4, "little")
+        data = self._io(self.RAW_READ, req, count * SECTOR)
+        if len(data) != count * SECTOR:
+            raise OSError("short read")
+        return data
+
+    def eject(self):
+        try:
+            if self.h is None:
+                self.open()
+            self._io(self.EJECT, None, 0)
+        except OSError:
+            print("  Could not open the tray. Press the button on the drive.")
+        self.close()
+
+
+def parse_toc(raw):
+    first, last = raw[2], raw[3]
+    starts, controls = [], []
+    for i in range(last - first + 2):
+        d = raw[4 + i * 8: 12 + i * 8]
+        starts.append((d[5] * 60 + d[6]) * 75 + d[7] - 150)
+        controls.append(d[1] & 15)
+    return Toc(first, last, starts[:-1], controls[:-1], starts[-1])
+
+
+def read_careful(drive, sector, count):
+    """Returns (audio, number of unreadable sectors). Unreadable ones become silence."""
+    for pause in (0, .3):
+        time.sleep(pause)
+        try:
+            return drive.read(sector, count), 0
+        except OSError:
+            pass
+    out, bad = b"", 0
+    for s in range(sector, sector + count):
+        for tries in range(4):
+            try:
+                out += drive.read(s, 1)
+                break
+            except OSError:
+                time.sleep(.1 * tries)
+        else:
+            out += bytes(SECTOR)
+            bad += 1
+        if bad >= 5 and bad == s - sector + 1:  # a dead patch: do not grind through every sector
+            rest = sector + count - s - 1
+            return out + bytes(SECTOR * rest), bad + rest
+    return out, bad
+
+
+# ---------- making the MP3s ----------
+def rip_track(drive, start, end, path, tick):
+    import lameenc, numpy as np
+    enc = lameenc.Encoder()
+    enc.set_bit_rate(KBPS); enc.set_in_sample_rate(44100); enc.set_channels(1); enc.set_quality(2); enc.silence()
+    bad = 0
+    with open(path, "wb") as f:
+        s = start
+        while s < end:
+            n = min(CHUNK, end - s)
+            pcm, b = read_careful(drive, s, n)
+            bad += b
+            mono = np.frombuffer(pcm, "<i2").reshape(-1, 2).astype("i4").sum(1) >> 1
+            f.write(enc.encode(mono.astype("<i2").tobytes()))
+            s += n
+            tick(n)
+        f.write(enc.flush())
+    return bad
+
+
+def tag(path, album, number, total, title):
+    from mutagen.id3 import ID3, TALB, TIT2, TPE1, TRCK
+    t = ID3()
+    t.add(TIT2(3, title)); t.add(TALB(3, album["title"])); t.add(TPE1(3, album["speaker"] or "Talks"))
+    t.add(TRCK(3, f"{number}/{total}"))
+    t.save(path, v2_version=3)
+
+
+def lookup(disc_id):
+    """Ask MusicBrainz for this exact disc. Most CDs of talks are not listed, and that is fine."""
+    url = f"https://musicbrainz.org/ws/2/discid/{disc_id}?inc=recordings+artist-credits&fmt=json"
+    req = urllib.request.Request(url, headers={"User-Agent": "cd-talks/1.0 (https://github.com/mqsack)"})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.load(r)
+        for rel in data.get("releases", []):
+            for m in rel["media"]:
+                if any(d["id"] == disc_id for d in m.get("discs", [])):
+                    title = rel["title"] + (f" disc {m['position']}" if len(rel["media"]) > 1 else "")
+                    who = "".join(c["name"] + c.get("joinphrase", "") for c in rel.get("artist-credit", []))
+                    return {"title": title, "speaker": who, "tracks": [t["title"] for t in m["tracks"]]}
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+# ---------- the library ----------
+def folder_name(title):
+    name = re.sub(r"[^\w -]+", "", title).strip()[:70].strip() or "Talk"
+    if re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", name):
+        name += " talk"
+    path, n = AUDIO / name, 2
+    while path.exists():
+        path, n = AUDIO / f"{name} {n}", n + 1
+    return path
+
+
+def albums():
+    found = [(json.loads(p.read_text("utf-8")), p.parent) for p in AUDIO.glob("*/album.json")]
+    natural = lambda s: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", s)]
+    return sorted(found, key=lambda a: natural(a[0]["title"]))
+
+
+def save_album(folder, album):
+    (folder / "album.json").write_text(json.dumps(album, indent=1, ensure_ascii=False), "utf-8")
+
+
+def build_library():
+    out = [{**{k: a[k] for k in ("id", "title", "speaker", "tracks")}, "folder": f.name} for a, f in albums()]
+    (ROOT / "library.json").write_text(json.dumps({"albums": out}, indent=1, ensure_ascii=False), "utf-8")
+    return out
+
+
+def rename(folder, title, speaker=None):
+    album = json.loads((folder / "album.json").read_text("utf-8"))
+    album["title"], album["named"] = title, True
+    if speaker is not None:
+        album["speaker"] = speaker
+    for i, t in enumerate(album["tracks"], 1):
+        tag(folder / t["file"], album, i, len(album["tracks"]), t["title"])
+    save_album(folder, album)
+    new = folder_name(title)
+    folder.rename(new)
+    return new
+
+
+# ---------- publishing ----------
+def git(*args):
+    for _ in range(20):
+        r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        if not (r.returncode and "index.lock" in r.stderr):
+            break
+        time.sleep(1)  # the window for the other drive is using git
+    return r
+
+
+lock = threading.Lock()  # git and the audio folder are used by one thread at a time
+
+
+def publish(message):
+    with lock:
+        build_library()
+        if git("remote", "get-url", "origin").returncode:
+            print("  Not online yet: run setup.bat once. The MP3s are safe in the audio folder.")
+            return False
+        size = sum(p.stat().st_size for p in AUDIO.rglob("*.mp3")) / 1e6
+        if size > SITE_LIMIT_MB:
+            print(f"  The library is {size:.0f} MB and GitHub Pages holds 1 GB, so this was not published.\n"
+                  "  Ask Claude Code to split the audio over a second repo (see AGENTS.md).")
+            return False
+        git("add", "-A", "--", "audio", "library.json")
+        if git("diff", "--cached", "--quiet").returncode:
+            r = git("commit", "-m", message)
+            if r.returncode:
+                print("  Git could not save this:", (r.stderr or r.stdout).strip()[-300:])
+                return False
+        r = git("push", "-u", "origin", "HEAD:main")
+        if r.returncode:
+            print("  Upload failed; it will be retried after the next CD, or run: py rip.py publish\n   ",
+                  r.stderr.strip()[-300:])
+            return False
+    print(f"  Online: {message}")
+    return True
+
+
+# ---------- the jump drive ----------
+USB_FOLDER = "CD Talks"
+
+
+def usb_sticks():
+    return [Path(f"{c}:\\") for c in Drive.find(2) if os.path.exists(f"{c}:\\")] if os.name == "nt" else []
+
+
+def copy_to(stick):
+    """Copies what is missing or different. Never deletes anything from the stick."""
+    target, copied = stick / USB_FOLDER, 0
+    target.mkdir(exist_ok=True)
+    there = {}
+    for p in target.glob("*/album.json"):
+        try:
+            there[json.loads(p.read_text("utf-8"))["id"]] = p.parent
+        except (ValueError, KeyError):
+            pass  # a copy that was cut short; it is copied again below
+    for album, folder in albums():
+        dest = target / folder.name
+        old = there.get(album["id"])
+        if old and old != dest and not dest.exists():
+            old.rename(dest)  # it was given a proper title since the last copy
+        dest.mkdir(exist_ok=True)
+        info = dest / "album.json"
+        same = info.exists() and info.read_bytes() == (folder / "album.json").read_bytes()
+        # album.json goes last, so its presence means the talk is complete
+        for f in sorted(folder.iterdir(), key=lambda f: f.name == "album.json"):
+            to = dest / f.name
+            if same and to.exists() and to.stat().st_size == f.stat().st_size:
+                continue
+            shutil.copy2(f, to)
+            if to.stat().st_size != f.stat().st_size:
+                raise OSError(f"{f.name} did not copy completely")
+            copied += f.suffix == ".mp3"
+    return copied
+
+
+def backup_new():
+    """After each CD: update any plugged-in stick that was set up with `usb`."""
+    for stick in usb_sticks():
+        if (stick / USB_FOLDER).is_dir():
+            try:
+                with lock:
+                    copy_to(stick)
+                print(f"  Copied to the jump drive ({stick}).")
+            except OSError as err:
+                print(f"  Jump drive copy failed: {err}. Run Copy to jump drive.bat again later.")
+
+
+def usb():
+    sticks = usb_sticks()
+    if not sticks:
+        return print("No jump drive found. Plug one in and run this again.")
+    pick = sticks[0]
+    if len(sticks) > 1:
+        want = input(f"Which drive letter? ({', '.join(str(s)[0] for s in sticks)}): ").strip().upper()[:1]
+        pick = next((s for s in sticks if want and str(s)[0] == want), None)
+        if not pick:
+            return print("Nothing was copied.")
+    have, need = albums(), sum(p.stat().st_size for p in AUDIO.rglob("*.mp3"))
+    print(f"Copying {len(have)} talks ({need / 1e6:.0f} MB) to {pick}{USB_FOLDER}")
+    try:
+        n = copy_to(pick)
+    except OSError as err:
+        return print(f"The copy stopped: {err}. Check the space on the drive, then run this again.")
+    print(f"Done. {n} new files copied, everything is on the drive. Eject it in Windows before unplugging it.")
+
+
+# ---------- the loop ----------
+class Label:
+    """Reads a typed title without ever holding up the ripping."""
+    def __init__(self):
+        self.text, self.done = "", False
+        try:
+            import msvcrt
+            self.m = msvcrt
+        except ImportError:
+            self.m = None
+
+    def poll(self):
+        while self.m and not self.done and self.m.kbhit():
+            c = self.m.getwch()
+            if c == "\x03":
+                raise KeyboardInterrupt
+            if c in "\0\xe0":
+                self.m.getwch()  # arrow and function keys send two codes
+            elif c == "\r":
+                self.done = True
+                print()
+            elif c == "\b":
+                if self.text:
+                    self.text = self.text[:-1]
+                    print("\b \b", end="", flush=True)
+            elif c.isprintable():
+                self.text += c
+                print(c, end="", flush=True)
+
+
+def rip_disc(drive, toc, found, label, stop=None):
+    """Rip everything to the temp folder, then move it into the library in one step."""
+    shutil.rmtree(TEMP, ignore_errors=True)
+    TEMP.mkdir()
+    total, state = sum(e - s for _, s, e, _ in toc.audio), {"n": 0, "error": None, "bad": {}}
+    tracks = []
+
+    def tick(n):
+        if stop and stop.is_set():
+            raise InterruptedError
+        state["n"] += n
+
+    def work():
+        try:
+            for i, (num, s, e, _) in enumerate(toc.audio):
+                name = f"{i + 1:02d}.mp3"
+                bad = rip_track(drive, s, e, TEMP / name, tick)
+                if bad:
+                    state["bad"][i + 1] = bad
+                title = found["tracks"][i] if found and i < len(found["tracks"]) else f"Part {i + 1}"
+                tracks.append({"file": name, "title": title, "seconds": round((e - s) / 75)})
+        except BaseException as err:
+            state["error"] = err
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    shown = -1
+    while t.is_alive():
+        label.poll()
+        pct = 100 * state["n"] // total
+        if pct != shown:
+            shown = pct
+            print(f"\x1b]0;Ripping {pct}%\x07", end="", flush=True)  # window title, so it never mixes with typing
+        t.join(.05)
+    label.poll()
+    if not label.done:
+        print()
+    if state["error"]:
+        raise state["error"]
+    typed = label.text.strip()
+    title = typed or (found and found["title"]) or f"Untitled talk {datetime.now():%Y-%m-%d %H%M}"
+    album = {"id": toc.disc_id(), "title": title, "speaker": found["speaker"] if found else "",
+             "named": bool(typed or found), "added": datetime.now().isoformat(timespec="seconds"), "tracks": tracks}
+    if state["bad"]:
+        album["damaged"] = state["bad"]
+    for i, tr in enumerate(tracks, 1):
+        tag(TEMP / tr["file"], album, i, len(tracks), tr["title"])
+    save_album(TEMP, album)
+    with lock:
+        TEMP.rename(folder_name(title))
+    return album
+
+
+def run(drive, do_publish=True):
+    jobs = queue.Queue()
+
+    def publisher():
+        while (msg := jobs.get()) is not None:
+            for job in (backup_new, lambda: do_publish and publish(msg)):
+                try:
+                    job()
+                except Exception as err:
+                    print("  Copy or upload problem:", err)
+    pub = threading.Thread(target=publisher, daemon=True)
+    pub.start()
+    stop, count = threading.Event(), 0
+    AUDIO.mkdir(exist_ok=True)
+    print("Put in a CD. Press Ctrl+C when you are finished.")
+    try:
+        while True:
+            toc = drive.toc()
+            if not toc:
+                time.sleep(2)
+                continue
+            if not toc.audio:
+                print("\nThat is a data disc, not an audio CD.")
+                drive.eject()
+                continue
+            have = next((a for a, _ in albums() if a["id"] == toc.disc_id()), None)
+            if have:
+                print(f"\nAlready have \"{have['title']}\". Next CD, please.")
+                drive.eject()
+                time.sleep(3)
+                continue
+            minutes = sum(e - s for _, s, e, _ in toc.audio) // 75 // 60
+            print(f"\nCD found: {len(toc.audio)} tracks, {minutes} minutes. Ripping now.")
+            found = lookup(toc.disc_id())
+            if found:
+                print(f"  Looks like \"{found['title']}\" by {found['speaker']}.")
+            print("  Type a title while it rips" + (" to change that" if found else "") + ", then Enter: ", end="", flush=True)
+            try:
+                album = rip_disc(drive, toc, found, Label(), stop)
+            except OSError as err:
+                print(f"  This CD could not be ripped ({err}). Wipe it and try again.")
+                drive.eject()
+                time.sleep(3)
+                continue
+            count += 1
+            print(f"  Saved \"{album['title']}\".")
+            for n, bad in album.get("damaged", {}).items():
+                print(f"  Track {n} has about {max(1, round(bad / 75))}s of damage, left silent. Listen to that one.")
+            if not do_publish:
+                build_library()
+            jobs.put(f"Add {album['title']}")
+            drive.eject()
+            print("\aReady for the next CD.")
+            time.sleep(3)
+    except KeyboardInterrupt:
+        stop.set()
+        print(f"\nStopping. {count} CD{'' if count == 1 else 's'} ripped this time. Finishing any upload.")
+    jobs.put(None)
+    pub.join()
+    shutil.rmtree(TEMP, ignore_errors=True)
+    if any(not a["named"] for a, _ in albums()):
+        print("Some CDs have no title yet. To name them: py rip.py name")
+
+
+def name_all():
+    todo = [(a, f) for a, f in albums() if not a["named"]]
+    if not todo:
+        return print("Every CD has a title.")
+    for a, f in todo:
+        print(f"\n{a['title']}: {len(a['tracks'])} tracks, {sum(t['seconds'] for t in a['tracks']) // 60} min\n  {f / a['tracks'][0]['file']}")
+        title = input("  Title (Enter to skip): ").strip()
+        if title:
+            rename(f, title, input("  Speaker (Enter to skip): ").strip())
+    backup_new()
+    publish("Name talks")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish"])
+    p.add_argument("--drive"); p.add_argument("--no-publish", action="store_true")
+    a = p.parse_args()
+    if a.action == "name":
+        return name_all()
+    if a.action == "usb":
+        return usb()
+    if a.action == "publish":
+        return publish("Update library")
+    if os.name != "nt":
+        sys.exit("Ripping needs Windows.")
+    os.system("")  # turns on window-title codes in older consoles
+    letters = [a.drive.strip(":\\").upper()] if a.drive else Drive.find()
+    if not letters:
+        sys.exit("No CD drive found. Check the USB cable and try again.")
+    for other in letters[1:]:  # one window per drive, so they rip side by side
+        subprocess.Popen([sys.executable, __file__, "--drive", other] + ["--no-publish"] * a.no_publish,
+                         creationflags=subprocess.CREATE_NEW_CONSOLE)
+    global TEMP
+    TEMP = ROOT / f"ripping-{letters[0]}"
+    print(f"Drive {letters[0]}:")
+    run(Drive(letters[0]), not a.no_publish)
+
+
+if __name__ == "__main__":
+    main()
