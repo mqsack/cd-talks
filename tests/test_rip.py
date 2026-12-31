@@ -138,6 +138,9 @@ with tempfile.TemporaryDirectory() as d:
     rip.Label = Enter; drive = Fake(); drive.discs = []; rip.run(drive, True, True)
     assert all("cleaned" not in x and x["keep_as_ripped"] for x, _ in rip.albums() if x["title"] == "Rest")
     assert "Rest" in [x["title"] for x in library()] and not box.exists() and not (rip.ROOT / "passcode.txt").exists() and "0123456789abcdef" not in tree("p1")
+    # a fix saved between CDs goes online when the window is opened, and when it is closed
+    (rip.AUDIO / "1" / "fix.txt").write_text("a"); rip.git("add", "-A", repo=rip.AUDIO / "1"); rip.git("commit", "-m", "fix", repo=rip.AUDIO / "1")
+    assert rip.unsent(); drive = Fake(); drive.discs = []; rip.run(drive, True, True); assert not rip.unsent() and "fix.txt" in tree("p1")
     # keys: a stale Enter is dropped, an upload message does not eat the question, Enter takes the suggestion
     import types, io, contextlib
     keys = list("\r")

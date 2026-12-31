@@ -26,7 +26,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 .row{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line)}.row>span:last-child{flex:1}.row b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
 .num{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:14px;font-size:26px;font-weight:600;background:var(--c)}.num svg{width:26px;height:26px}
 .row i{display:block;height:4px;margin-top:7px;border-radius:2px;background:linear-gradient(90deg,var(--go) var(--p),var(--line) var(--p))}.row.on b{color:var(--go)}
-.nav{display:inline-flex;align-items:center;gap:4px;min-height:58px;padding:0 24px 0 8px;border-radius:29px;background:var(--panel);font-size:20px;font-weight:700}.nav svg{width:46px;height:46px;color:var(--go)}#back{position:sticky;z-index:1;top:calc(10px + env(safe-area-inset-top,0px));margin-bottom:16px}
+.nav{display:inline-flex;align-items:center;gap:4px;min-height:58px;padding:0 24px 0 8px;border-radius:29px;background:var(--panel);font-size:20px;font-weight:700}.nav svg{width:46px;height:46px;color:var(--go)}#group{padding-top:0}#top{position:sticky;z-index:1;top:0;margin:0 -20px;padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;background:var(--bg)}
 #save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:28px}#note{color:var(--dim);font-size:16px}
 #bar{position:fixed;z-index:2;inset:auto 0 0;background:var(--panel);padding-bottom:var(--safe)}
 #bar>div{max-width:760px;margin:auto;display:flex;align-items:center;gap:12px;padding:8px 20px}
@@ -51,7 +51,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 <section id="add" aria-label="Home Screen" hidden><button class="pill" id="addgo">Put Talks on my Home Screen</button>
 <div id="steps" hidden><h2>Put Talks on your Home Screen</h2><ol><li>Tap the <b>Share</b> button <svg aria-label="square with an arrow pointing up" role="img"><use href="#share"/></svg>. If you don't see it, tap <b>•••</b> next to the web address first, then <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>. You may need to tap <b>More</b> or scroll down to find it.</li><li>Tap <b>Add</b>.</li><li>From now on, open Talks from its new icon. Save talks to your phone from there.</li></ol><button class="pill" id="addno">Close</button></div></section>
 <ul class="grid" id="series"></ul><button id="reset" hidden>Reset listening progress</button></main>
-<main id="group" hidden><button class="nav" id="back"><svg aria-hidden="true"><use href="#left"/></svg>Home</button><h1></h1><p id="info" class="dim"></p>
+<main id="group" hidden><div id="top"><button class="nav" id="back"><svg aria-hidden="true"><use href="#left"/></svg>Home</button></div><h1></h1><p id="info" class="dim"></p>
 <div id="talks"></div><div id="save"><button class="pill" id="all"></button><p id="note" role="status"></p></div></main>
 <section id="bar" aria-label="Now playing" hidden><div><button id="open"><b></b><small></small></button><button class="round play"></button></div></section>
 <section id="now" aria-label="Player" hidden><div><button class="nav" id="close"><svg aria-hidden="true"><use href="#left"/></svg>Back</button><span class="num" id="badge" aria-hidden="true"></span>
@@ -109,7 +109,9 @@ const group=t=>talks.filter(x=>(x.series||'')===(t.series||''));
 const number=t=>(t.title.match(/\s#?(\d{1,3})$/)||[])[1]||'';
 // Each series has its own picture, each speaker a color.
 const cover=k=>`art/soft-${[...new Set(talks.map(t=>t.series||''))].indexOf(k)%6}.jpg`;
-const color=t=>`var(--c${[...new Set(group(t).map(x=>x.speaker||''))].indexOf(t.speaker||'')%4})`;
+// A speaker gets a section and a color only with two or more talks in the series.
+const head=t=>t.speaker&&group(t).filter(x=>x.speaker===t.speaker).length>1?t.speaker:'';
+const color=t=>`var(--c${[...new Set(group(t).map(head))].indexOf(head(t))%4})`;
 const badge=(e,t)=>{e.style.setProperty('--c',color(t));if(number(t))e.textContent=number(t);else e.innerHTML='<svg><use href="#p"/></svg>';return e};
 const say=n=>n+(n===1?' talk':' talks'),sum=l=>l.reduce((n,t)=>n+total(t),0);
 let have=new Set(); // ids of talks saved on this phone
@@ -129,9 +131,9 @@ function paint(){
     $('#series').replaceChildren(...names.map(s=>{const l=talks.filter(t=>(t.series||'')===s);return el('li',{},el('button',{className:'tile',onclick:()=>{location.hash='s/'+encodeURIComponent(s)}},el('img',{src:cover(s),alt:''}),el('b',{textContent:s||'Other talks'}),el('small',{textContent:say(l.length)+', '+long(sum(l))})))}));
     $('#series').classList.toggle('one',names.length===1);
   }else{
-    const l=talks.filter(t=>(t.series||'')===view),who=[...new Set(l.map(t=>t.speaker||''))];
+    const l=talks.filter(t=>(t.series||'')===view),who=[...new Set(l.map(head))].sort((a,b)=>!a-!b);
     $('#group h1').textContent=view||'Other talks';$('#info').textContent=say(l.length)+', '+long(sum(l));
-    $('#talks').replaceChildren(...who.map(w=>el('section',{},...(who.length>1?[el('h2',{textContent:w||'More'})]:[]),el('ul',{},...l.filter(t=>(t.speaker||'')===w).map(t=>{const p=share(t),
+    $('#talks').replaceChildren(...who.map(w=>el('section',{},...(who.length>1?[el('h2',{textContent:w||'More'})]:[]),el('ul',{},...l.filter(t=>head(t)===w).map(t=>{const p=share(t),
         words=el('span',{},el('b',{textContent:t.title}),el('small',{textContent:[t===cur&&on?'Playing':p>=100?'Finished':p>0?long(total(t)*(1-p/100))+' left':long(total(t)),have.has(t.id)?'on phone':''].filter(Boolean).join(', ')}));
       if(p>0&&p<100){const bar=el('i');bar.style.setProperty('--p',p+'%');words.append(bar)}
       return el('li',{},el('button',{className:'row'+(t===cur?' on':''),onclick:()=>{if(cur!==t)resume(t);else if(a.paused)play();location.hash='play'}},badge(el('span',{className:'num'}),t),words))})))));

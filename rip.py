@@ -554,6 +554,16 @@ def push(repo, message, *paths):
     return None
 
 
+def unsent():
+    """True when something saved here has not reached GitHub, such as a fix made between CDs."""
+    for repo in [ROOT, *part_dirs()]:
+        if (repo / ".git").exists():
+            r = git("rev-list", "--count", "origin/main..HEAD", repo=repo)
+            if not r.returncode and r.stdout.strip() != "0":
+                return True
+    return False
+
+
 def publish(message):
     ok = True
     for p in part_dirs():
@@ -840,7 +850,7 @@ def rip_disc(drive, toc, label, series="", suggested="", stop=None):
 
 def background(jobs, do_publish, cleaning, older=False):
     """Clean, copy to the jump drive and upload, one thing at a time, until told to finish and nothing is left."""
-    closing = False
+    closing = checked = False
     while True:
         try:
             message = jobs.get(timeout=.1 if closing else 1)
@@ -852,7 +862,9 @@ def background(jobs, do_publish, cleaning, older=False):
             if job:
                 message = prepare(*job, cleaning) or message
             elif closing and not message:
-                return
+                if not do_publish or checked or not unsent():
+                    return
+                message, checked = "Update talks", True  # fixes made while this window was open
             if message:
                 backup_new()
                 if do_publish:
@@ -897,9 +909,9 @@ def run(drive, do_publish=True, cleaning=False, rip_only=False):
     AUDIO.mkdir(exist_ok=True)
     if do_publish and not rip_only and not any((p / ".git").exists() for p in part_dirs()):
         print("Note: run setup.bat once so new CDs can go online.")
-    if do_publish and not rip_only and len(build_library()) < len(albums()):
-        print("Sending CDs that are not online yet. You can start ripping meanwhile.")
-        jobs.put("Add earlier CDs")
+    if do_publish and not rip_only and (len(build_library()) < len(albums()) or unsent()):
+        print("Sending what is not online yet. You can start ripping meanwhile.")
+        jobs.put("Update talks")
     print("Put in a CD. Press Ctrl+C when you are finished.")
     try:
         while True:
