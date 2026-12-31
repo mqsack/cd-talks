@@ -51,6 +51,21 @@
    "folder": "DR LAD - II - Sat Late AM"
   },
   {
+   "id": "IZWybeFA4HjkVza12PtSOJWkGG0-",
+   "title": "III - Sat Afternoon Part 1",
+   "speaker": "III - Sat Afternoon Part",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 2742
+    }
+   ],
+   "series": "DR. LAD",
+   "part": 2,
+   "folder": "DR LAD - III - Sat Afternoon Part 1"
+  },
+  {
    "id": "waDdWP9IG0VMmNhCvbidZ1N2WiE-",
    "title": "John Douillard Diagnosis Demo",
    "speaker": "",
