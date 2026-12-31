@@ -24,6 +24,8 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
 - Look: plain and quiet, like the Danesounds player: system font, flat soft colors from the `Ayurveda-PPT` deck, light and dark.
   Matt tried and rejected arches, garlands, mandalas, decorative fonts and strong photos. Photos are faded, on series tiles only.
   Files are in `art/`; if you change one, bump `SHELL` in `sw.js`.
+- Colors: one per series (`TONES` in `index.html`), the hues of the deck. A new series takes a spare one; give it its own there.
+- On opening or returning, the player compares itself and the list with the server and reloads when idle (`update()`), like feel-better-sounds.
 - Screens: series tiles, then that series' talks grouped by speaker, then the player. At the end of a talk the next one in the series starts.
 - Player: one `<audio>` element, and the next part is prepared early, so it goes on with the phone locked. Buttons are large because it is used in a car.
 - Only publish material the owner has the right to share. The repo is public.

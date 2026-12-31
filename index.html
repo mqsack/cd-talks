@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#fff9ec" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#18231c" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Talks">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff9ec,#18231c);--ink:light-dark(#24312a,#f3efe2);--dim:light-dark(#5b695f,#b5c2b6);--panel:light-dark(#e9efdc,#26362c);--line:light-dark(#24312a1f,#ffffff1f);--go:light-dark(#2c6e49,#a9cf9b);--on:light-dark(#fff9ec,#17231b);--c0:light-dark(#cfe0bf,#3c5538);--c1:light-dark(#f6dfae,#5e5130);--c2:light-dark(#f5cfba,#63443a);--c3:light-dark(#c4dee2,#34525a);--safe:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light dark;--bg:light-dark(#fff9ec,#18231c);--ink:light-dark(#24312a,#f3efe2);--dim:light-dark(#5b695f,#b5c2b6);--panel:light-dark(#e9efdc,#26362c);--line:light-dark(#24312a1f,#ffffff1f);--go:light-dark(#2c6e49,#a9cf9b);--on:light-dark(#fff9ec,#17231b);--c:light-dark(#cfe0bf,#3c5538);--safe:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 h1,h2,p,ul,ol{margin:0;padding:0;list-style:none}h1{font-size:34px;line-height:1.12;font-weight:700;overflow-wrap:anywhere}
@@ -34,7 +34,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 .round{flex:none;display:grid;place-items:center;border-radius:50%;width:62px;height:62px;background:var(--go);color:var(--on)}
 #now{position:fixed;z-index:3;inset:0;overflow:auto;background:var(--bg)}
 #now>div{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 24px calc(24px + var(--safe))}
-#close{align-self:start}#badge{width:min(44vw,24vh,190px);height:auto;aspect-ratio:1;margin:auto auto 0;border-radius:24px;font-size:72px}#badge svg{width:64px;height:64px}
+#close{align-self:start;margin-bottom:14px}#badge{width:min(44vw,24vh,190px);height:auto;aspect-ratio:1;margin:auto;margin-bottom:0;border-top:0;border-radius:24px;font-size:72px}#badge svg{width:64px;height:64px}
 #now h1{font-size:30px;text-align:center;margin-top:20px}#part{text-align:center;color:var(--dim);margin:4px 0 14px}
 #seek{width:100%;height:44px;margin:0;accent-color:var(--go)}
 .ends{display:flex;justify-content:space-between;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -44,6 +44,12 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 #msg{min-height:26px;text-align:center;margin:6px 0 auto}
 #parts button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;border-top:1px solid var(--line)}#parts b{font-weight:400}#parts .on b{font-weight:700;color:var(--go)}
 @media(max-height:640px){#badge{display:none}#now h1{margin-top:auto;font-size:26px}.keys .round{width:84px;height:84px}.skip{min-height:68px}}
+/* one color per series. Hues are those of the Ayurveda deck: green, leaf, gold, coral, blue, and a spice brown */
+.green{--h:158;--k:1}.brown{--h:58;--k:.85}.blue{--h:225;--k:1}.gold{--h:90;--k:1.25}.coral{--h:28;--k:1.25}.leaf{--h:122;--k:1.35}
+.tone{--bg:light-dark(oklch(.965 calc(.018*var(--k)) var(--h)),oklch(.235 calc(.036*var(--k)) var(--h)));--panel:light-dark(oklch(.905 calc(.036*var(--k)) var(--h)),oklch(.325 calc(.048*var(--k)) var(--h)));--go:light-dark(oklch(.44 calc(.088*var(--k)) var(--h)),oklch(.83 calc(.085*var(--k)) var(--h)));--on:light-dark(oklch(.98 .01 var(--h)),oklch(.22 .03 var(--h)));--c:light-dark(oklch(.83 calc(.065*var(--k)) var(--h)),oklch(.445 calc(.07*var(--k)) var(--h)))}
+body{transition:background-color .2s}#now,#bar{color:var(--ink)}
+.pic{display:block;overflow:hidden;border-radius:16px;background:var(--c);isolation:isolate}.tile .pic img{border-radius:0;background:none;mix-blend-mode:luminosity;opacity:.42;filter:none}
+.tile .pic+b{color:var(--go)}
 </style></head><body>
 <svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="share" viewBox="0 0 24 24"><path d="M12 15V3M8 6.500 12 2.500l4 4M8 10H5.500v11h13V10H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
 <main id="home"><h1>Talks</h1><p id="count" class="dim">Loading</p>
@@ -61,6 +67,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 <div class="low"><button id="prev"></button><button id="next"></button><button id="speed"></button><button id="keep"></button></div><p id="msg" role="status"></p><ol id="parts"></ol></div></section>
 <audio id="a" preload="auto"></audio>
 <script>
+const asLoaded=[document.head.innerHTML,document.body.innerHTML]; // before anything changes, for the update check at the end
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],a=$('#a'),STORE='talks',SPEEDS=[1,1.25,1.5,.75];
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const clock=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
@@ -116,8 +123,10 @@ function arrange(){const all=[...new Set(talks.map(t=>t.series||''))],at=new Map
 const cover=k=>`art/soft-${[...new Set(talks.map(t=>t.series||''))].indexOf(k)%6}.jpg`;
 // A speaker gets a section and a color only with two or more talks in the series.
 const head=t=>t.speaker&&group(t).filter(x=>x.speaker===t.speaker).length>1?t.speaker:'';
-const color=t=>`var(--c${[...new Set(group(t).map(head))].indexOf(head(t))%4})`;
-const badge=(e,t)=>{e.style.setProperty('--c',color(t));if(number(t))e.textContent=number(t);else e.innerHTML='<svg><use href="#p"/></svg>';return e};
+// Each series has its own color, on its tile, its page and in the player, so she can tell where she is at a glance.
+const TONES={'DR. LAD':'green',Kripalu:'brown','KSA May 2005':'blue','KSA February 2005':'gold','KSA 3 2008':'coral','KSA 6 2011':'leaf'},SPARE=['coral','leaf','gold','blue','brown','green'];
+const tone=k=>'tone '+(TONES[k]||SPARE[[...new Set(talks.map(t=>t.series||''))].filter(x=>!TONES[x]).indexOf(k)%6]||'green');
+const badge=(e,t)=>{if(number(t))e.textContent=number(t);else e.innerHTML='<svg><use href="#p"/></svg>';return e};
 const say=n=>n+(n===1?' talk':' talks'),sum=l=>l.reduce((n,t)=>n+total(t),0);
 let have=new Set(); // ids of talks saved on this phone
 function tick(){if(!cur||drag)return;const d=isFinite(a.duration)&&a.duration||cur.tracks[i].seconds,c=want||a.currentTime;$('#seek').max=Math.floor(d);$('#seek').value=c;$('#seek').setAttribute('aria-valuetext',clock(c)+' of '+clock(d));const[x,y]=all('.ends span');x.textContent=clock(c);y.textContent='-'+clock(d-c)}
@@ -126,14 +135,15 @@ function paint(){
   $('#speed').textContent='Speed '+S.speed+'×';$('#bar').hidden=!cur;
   if(cur){const many=cur.tracks.length>1,p=many?`Part ${i+1} of ${cur.tracks.length}`:'';
     $('#open b').textContent=$('#now h1').textContent=cur.title;$('#open small').textContent=$('#part').textContent=[cur.series,p].filter(Boolean).join(', ');
-    badge($('#badge'),cur);
+    badge($('#badge'),cur);$('#now').className=$('#bar').className=tone(cur.series||'');
     $('#parts').replaceChildren(...(many?cur.tracks:[]).map((x,n)=>el('li',{},el('button',{className:n===i?'on':'',onclick:()=>load(cur,n,0,true)},el('b',{textContent:x.title}),el('span',{textContent:clock(x.seconds)})))));
     $('#prev').textContent=many&&i?'Previous part':'Previous';$('#next').textContent=many&&cur.tracks[i+1]?'Next part':'Next talk';$('#next').disabled=!near(1);keepLabel();tick()}
   const last=talks.find(t=>t.id===S.last);$('#carry').hidden=!last||!!cur||!!S.at[last.id]?.done;if(last)$('#carry span').textContent=last.title;
+  document.body.className=view===null?'':tone(view);
   if(view===null){
     $('#reset').hidden=!Object.keys(S.at).length;
     const names=[...new Set(talks.map(t=>t.series||''))];
-    $('#series').replaceChildren(...names.map(s=>{const l=talks.filter(t=>(t.series||'')===s);return el('li',{},el('button',{className:'tile',onclick:()=>{location.hash='s/'+encodeURIComponent(s)}},el('img',{src:cover(s),alt:''}),el('b',{textContent:s||'Other talks'}),el('small',{textContent:say(l.length)+', '+long(sum(l))})))}));
+    $('#series').replaceChildren(...names.map(s=>{const l=talks.filter(t=>(t.series||'')===s);return el('li',{},el('button',{className:'tile '+tone(s),onclick:()=>{location.hash='s/'+encodeURIComponent(s)}},el('span',{className:'pic'},el('img',{src:cover(s),alt:''})),el('b',{textContent:s||'Other talks'}),el('small',{textContent:say(l.length)+', '+long(sum(l))})))}));
     $('#series').classList.toggle('one',names.length===1);
   }else{
     const l=talks.filter(t=>(t.series||'')===view),who=[...new Set(l.map(head))].sort((a,b)=>!a-!b);
@@ -188,6 +198,16 @@ all('.play').forEach(b=>b.onclick=toggle);$('#b15').onclick=()=>jump(-15);$('#f3
 $('#speed').onclick=()=>{S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];a.defaultPlaybackRate=a.playbackRate=S.speed;store();paint()};
 $('#seek').oninput=()=>{drag=true;all('.ends span')[0].textContent=clock($('#seek').value)};$('#seek').onchange=()=>{a.currentTime=+$('#seek').value;drag=false;remember()};
 addEventListener('hashchange',route);
-fetch('library.json').then(r=>r.json()).then(d=>{talks=d.albums;arrange();$('#count').textContent=talks.length?say(talks.length)+', '+long(sum(talks)):'No talks here yet.';route();if(hasCache)look()}).catch(()=>{$('#count').textContent='The list could not load. Check the connection and open this again.'});
-navigator.serviceWorker?.register('sw.js');
+// Each time the app is opened or returned to: if the page or the list of talks has changed, load the new one.
+// Never while something plays or saves, and once per version, so it cannot loop. Positions and saved talks are kept.
+let listed=null,checking=false;
+async function update(){
+  if(document.hidden||checking||listed===null)return;checking=true;
+  try{const get=async u=>{const r=await fetch(u,{cache:'reload'});if(!r.ok)throw 0;return r.text()},[page,list]=await Promise.all([get('./'),get('library.json')]);
+    const doc=new DOMParser().parseFromString(page,'text/html'),same=doc.head.innerHTML===asLoaded[0]&&doc.body.innerHTML.startsWith(asLoaded[1])&&list===listed;
+    const version=page+list;if(!same&&a.paused&&!saving&&$('#steps').hidden&&sessionStorage.getItem('updated-to')!==version){sessionStorage.setItem('updated-to',version);remember();location.reload()}
+  }catch{}checking=false}
+document.addEventListener('visibilitychange',update);addEventListener('pageshow',e=>{if(e.persisted)update()});
+fetch('library.json').then(r=>r.text()).then(x=>{listed=x;const d=JSON.parse(x);setTimeout(update,1500);talks=d.albums;arrange();$('#count').textContent=talks.length?say(talks.length)+', '+long(sum(talks)):'No talks here yet.';route();if(hasCache)look()}).catch(()=>{$('#count').textContent='The list could not load. Check the connection and open this again.'});
+navigator.serviceWorker?.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})}));
 </script></body></html>
