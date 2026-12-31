@@ -3,10 +3,12 @@
   py rip.py           rip every disc put in the drive, until Ctrl+C
   py rip.py name      give proper titles to CDs that were ripped without one
   py rip.py clean     clean the talks that are not cleaned yet, without ripping
+  py rip.py share     put the store-bought CDs online (they are kept back until then)
   py rip.py usb       copy every talk to a jump drive, now and after each new CD
   py rip.py publish   rebuild library.json and push to GitHub
   py rip.py setup     create the GitHub repos and web pages (safe to run again)
 Options: --drive E   --no-publish  --no-clean
+--store: for published CDs. Looks up the names, does not clean (music would suffer), and does not upload.
 """
 import argparse, base64, concurrent.futures, builtins, ctypes, hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, wave, webbrowser
 import urllib.request
@@ -238,7 +240,7 @@ def tag(path, album, number, total, title):
     from mutagen.id3 import ID3, TALB, TIT2, TPE1, TRCK
     t = ID3()
     # a car screen often shows only the track title, so it carries the talk's name
-    t.add(TIT2(3, album["title"] if total == 1 else f"{album['title']}, {title}")); t.add(TALB(3, full_name(album)))
+    t.add(TIT2(3, album["title"] if total == 1 else f"{album['title']}, {title}" if title.startswith("Part ") else title)); t.add(TALB(3, full_name(album)))
     t.add(TPE1(3, album["speaker"] or album.get("series") or "Talks")); t.add(TRCK(3, f"{number}/{total}"))
     t.save(path, v2_version=3)
 
@@ -266,6 +268,24 @@ def last_named():
     while f"{n[1]}{k}" in taken:
         k += 1
     return a.get("series", ""), f"{n[1]}{k}"
+
+
+def lookup(disc_id):
+    """Ask MusicBrainz about this exact disc. Returns None when it is not listed or there is no internet."""
+    url = f"https://musicbrainz.org/ws/2/discid/{disc_id}?inc=recordings+artist-credits&fmt=json"
+    req = urllib.request.Request(url, headers={"User-Agent": "cd-talks/1.0 (https://github.com/mqsack/cd-talks)"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.load(r)
+        for rel in data.get("releases", []):
+            for m in rel["media"]:
+                if any(d["id"] == disc_id for d in m.get("discs", [])):
+                    title = rel["title"] + (f" disc {m['position']}" if len(rel["media"]) > 1 else "")
+                    who = "".join(c["name"] + c.get("joinphrase", "") for c in rel.get("artist-credit", []))
+                    return {"title": title, "speaker": who, "tracks": [t["title"] for t in m["tracks"]]}
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
 
 
 # ---------- the library ----------
@@ -307,11 +327,16 @@ def waiting():
     """Ripped CDs that are not in audio/ yet, oldest first."""
     done = {a["id"] for a, _ in albums()}
     found = [(json.loads(p.read_text("utf-8")), p.parent) for p in ORIGINALS.glob("*/album.json")]
-    return sorted((x for x in found if x[0]["id"] not in done), key=lambda x: x[0]["added"])
+    return sorted((x for x in found if x[0]["id"] not in done and not x[0].get("hold")), key=lambda x: x[0]["added"])
+
+
+def held():
+    """Store-bought CDs that stay on this PC and the jump drive until `share` is run."""
+    return [(a, p.parent) for p in ORIGINALS.glob("*/album.json") if (a := json.loads(p.read_text("utf-8"))).get("hold")]
 
 
 def everything():
-    return albums() + waiting()
+    return albums() + waiting() + held()
 
 
 def save_album(folder, album):
@@ -458,14 +483,14 @@ def next_job(cleaning, older):
         return a, f, True
     if cleaning and older:
         for a, f in albums():
-            if a.get("cleaned") != CLEANER and a["id"] not in failed:
+            if a.get("cleaned") != CLEANER and not a.get("store") and a["id"] not in failed:
                 return a, f, False
     return None
 
 
 def prepare(album, folder, new, cleaning):
     """Make the online copy of one CD. Everything is finished in cleaning/ before it is moved into place."""
-    cleaning = cleaning and album["id"] not in failed
+    cleaning = cleaning and album["id"] not in failed and not album.get("store")
     source, began = folder if new else keep_original(album, folder), time.monotonic()
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir()
@@ -656,7 +681,7 @@ def copy_to(stick):
             there[json.loads(p.read_text("utf-8"))["id"]] = p.parent
         except (ValueError, KeyError):
             pass  # a copy that was cut short; it is copied again below
-    for album, folder in albums():
+    for album, folder in albums() + held():
         dest = target / folder.name
         old = there.get(album["id"])
         if old and old != dest and not dest.exists():
@@ -758,12 +783,13 @@ def wait_for_title(drive, toc, label, minutes=10):
         time.sleep(.05)
 
 
-def rip_disc(drive, toc, label, series="", suggested="", stop=None):
+def rip_disc(drive, toc, label, series="", suggested="", stop=None, store=False, found=None):
     """Rip everything to the temp folder, then move it into the library in one step."""
     shutil.rmtree(TEMP, ignore_errors=True)
     TEMP.mkdir()
     total, state = sum(e - s for _, s, e, _ in toc.audio), {"n": 0, "error": None, "bad": {}}
     tracks = []
+    known = found["tracks"] if found and len(found["tracks"]) == len(toc.audio) else None
 
     def tick(n):
         if stop and stop.is_set():
@@ -778,7 +804,7 @@ def rip_disc(drive, toc, label, series="", suggested="", stop=None):
                 bad = rip_track(drive, s, e, TEMP / name, tick)
                 if bad:
                     state["bad"][i + 1] = bad
-                tracks.append({"file": name, "title": f"Part {i + 1}", "seconds": round((e - s) / 75)})
+                tracks.append({"file": name, "title": known[i] if known else f"Part {i + 1}", "seconds": round((e - s) / 75)})
         except BaseException as err:
             state["error"] = err
 
@@ -807,7 +833,9 @@ def rip_disc(drive, toc, label, series="", suggested="", stop=None):
     typed = label.text.strip() or (suggested if label.done else "")  # Enter alone takes the suggestion
     names = understand(typed, series) if typed else {
         "series": "", "title": f"Untitled talk {datetime.now():%Y-%m-%d %H%M}", "speaker": ""}
-    album = {"id": toc.disc_id(), **names, "named": bool(typed),
+    if found and names["title"] == found["title"]:
+        names["speaker"] = found["speaker"]
+    album = {"id": toc.disc_id(), **({"store": True, "hold": True} if store else {}), **names, "named": bool(typed),
              "added": datetime.now().isoformat(timespec="seconds"), "tracks": tracks}
     if state["bad"]:
         album["damaged"] = state["bad"]
@@ -848,7 +876,7 @@ def background(jobs, do_publish, cleaning, older=False):
 
 
 def finish(jobs, worker, older=False):
-    left = len(waiting()) + (sum(a.get("cleaned") != CLEANER for a, _ in albums()) if older else 0)
+    left = len(waiting()) + (sum(a.get("cleaned") != CLEANER and not a.get("store") for a, _ in albums()) if older else 0)
     if left:
         print(f"{left} CD{'' if left == 1 else 's'} still to clean and upload. Leave this open and it carries on by itself.\n"
               "Or press Ctrl+C again to stop now; it picks up where it left off next time.")
@@ -864,7 +892,7 @@ def finish(jobs, worker, older=False):
     shutil.rmtree(WORK, ignore_errors=True)
 
 
-def run(drive, do_publish=True, cleaning=False, rip_only=False):
+def run(drive, do_publish=True, cleaning=False, rip_only=False, store=False):
     jobs = queue.Queue()
     halt.clear()
     if rip_only:  # the first window does the cleaning and uploading for every drive
@@ -899,6 +927,11 @@ def run(drive, do_publish=True, cleaning=False, rip_only=False):
             minutes = sum(e - s for _, s, e, _ in toc.audio) // 75 // 60
             print(f"\nCD found: {len(toc.audio)} tracks, {minutes} minutes. Ripping now.")
             series, suggested = last_named()
+            found = None
+            if store:
+                found = lookup(toc.disc_id())
+                series, suggested = "Kripalu", found["title"] if found else ""
+                print(f"  Found online: \"{found['title']}\" by {found['speaker']}" if found else "  Not in the online database.")
             if series:
                 print(f"  Series: {series}   (to change it, type: New series / Title)")
                 ask = "Title"
@@ -910,7 +943,7 @@ def run(drive, do_publish=True, cleaning=False, rip_only=False):
             asking = label = Label(f"  {ask}{f' [press Enter for {suggested}, or type another]' if suggested else ''}: ", suggested)
             print(label.prompt, end="", flush=True)
             try:
-                album = rip_disc(drive, toc, label, series, suggested, stop)
+                album = rip_disc(drive, toc, label, series, suggested, stop, store, found)
             except OSError as err:
                 asking = None
                 print(f"  This CD could not be ripped ({err}). Wipe it and try again.")
@@ -926,6 +959,9 @@ def run(drive, do_publish=True, cleaning=False, rip_only=False):
                 print(f"  Track {n} has about {max(1, round(bad / 75))}s of damage, left silent. Listen to that one.")
             if not label.ejected:  # otherwise the next CD may already be in
                 drive.eject()
+            if store:
+                print("  Kept on this PC. Not cleaned, not uploaded.")
+                backup_new()
             if label.quit:
                 raise KeyboardInterrupt
             print("\aReady for the next CD.")
@@ -957,14 +993,22 @@ def name_all():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup", "hide-email", "clean"])
+    p.add_argument("action", nargs="?", default="rip", choices=["rip", "name", "usb", "publish", "setup", "hide-email", "clean", "share"])
     p.add_argument("--drive"); p.add_argument("--no-publish", action="store_true")
-    p.add_argument("--no-clean", action="store_true"); p.add_argument("--rip-only", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--no-clean", action="store_true"); p.add_argument("--store", action="store_true"); p.add_argument("--rip-only", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
     if a.action == "name":
         return name_all()
     if a.action == "setup":
         return setup()
+    if a.action == "share":
+        for album, folder in held():
+            del album["hold"]
+            save_album(folder, album)
+        jobs = queue.Queue()
+        worker = threading.Thread(target=background, args=(jobs, True, False), daemon=True)
+        worker.start()
+        return finish(jobs, worker)
     if a.action == "clean":
         if not get_cleaner():
             return
@@ -987,12 +1031,12 @@ def main():
     global TEMP
     TEMP = ROOT / f"ripping-{letters[0]}"
     print(f"Drive {letters[0]}:")
-    cleaning = not a.rip_only and not a.no_clean and get_cleaner()
-    if not a.rip_only and not a.drive:
+    cleaning = not a.rip_only and not a.no_clean and not a.store and get_cleaner()
+    if not a.rip_only and not a.drive and not a.store:
         for other in letters[1:]:  # one window per drive, so they rip side by side
             subprocess.Popen([sys.executable, __file__, "--drive", other, "--rip-only"],
                              creationflags=subprocess.CREATE_NEW_CONSOLE)
-    run(Drive(letters[0]), not a.no_publish, cleaning, a.rip_only)
+    run(Drive(letters[0]), not a.no_publish, cleaning, a.rip_only, a.store)
 
 
 if __name__ == "__main__":

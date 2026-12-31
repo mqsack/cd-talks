@@ -8,7 +8,7 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
 - Two or more drives: one window (process) per drive, sharing the same folder and git repo.
 - Drives on hand: LG GSA-E40L (own 12 V supply) and MSI UO882 (USB powered). Drive D works at up to 27x.
 - Names: `series` (KSA May 2005), `title` (Dr. Shakar 2), `speaker` (title without its number). See `understand()`.
-  These CDs are in no online database, so there is no lookup.
+  These CDs are in no online database, so there is no lookup in the normal mode.
 - Rips go to `ripping-<drive>/` (ignored by git) and move to `originals/` only when complete, so half a CD is never published.
 - The ripper reads the drive with Windows IOCTLs through ctypes. No admin rights and no external ripper.
 - Nothing may block the loop: a missing title, no internet or a failed push must not stop the next CD.
@@ -16,6 +16,8 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
   with DeepFilterNet at full strength (Matt chose it by ear), then EQ and leveling: see `prepare()` and `clean_track()`.
   `cleaned` in album.json says how. To redo a talk, clean again from `originals/`, never from `audio/`.
   It is made for speech, so check singing or chanting by ear. If cleaning fails, the CD goes online as ripped.
+- `Rip store CDs.bat` (`--store`) is for published CDs: MusicBrainz lookup, no cleaning, and `hold` keeps them off the public site.
+  Only `py rip.py share` puts them online, and only once Matt confirms they may be shared publicly.
 - `tools/deep-filter.exe` is downloaded only after the person says yes in the window, and its checksum is verified.
 - 128 kbps stereo, constant bit rate (Matt asked for better than 48). Constant matters: seeking is wrong in Safari without it.
 - Look: plain and quiet, like the Danesounds player: system font, flat soft colors from the `Ayurveda-PPT` deck, light and dark.

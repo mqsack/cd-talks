@@ -130,6 +130,15 @@ with tempfile.TemporaryDirectory() as d:
     def broken(src, dst): raise OSError("no good")
     rip.clean_track = broken; drive = Fake(); drive.discs = [one(860)]; rip.run(drive, True, True)
     bad = [a for a, _ in rip.albums() if "cleaned" not in a]; assert len(bad) == 1 and len(library()) == len(rip.albums()), "still goes online"
+    # store-bought CDs: names from the database, no cleaning, nothing online until `share`
+    def boom(*_): raise AssertionError("must not clean these")
+    rip.clean_track = boom; rip.Label = Enter; rip.lookup = lambda _: {"title": "Yoga Nidra", "speaker": "A. Teacher", "tracks": ["Welcome"]}
+    online = len(library()); drive = Fake(); drive.discs = [one(870)] * 2; rip.run(drive, True, True, store=True)
+    (a, f), = rip.held(); assert (a["series"], a["title"], a["speaker"], a["tracks"][0]["title"]) == ("Kripalu", "Yoga Nidra", "A. Teacher", "Welcome")
+    assert drive.ejected == 2 and len(library()) == online and not rip.waiting(), "kept back, and recognised the second time"
+    s2 = Path(d) / "stick2"; s2.mkdir(); rip.copy_to(s2); assert (s2 / "CD Talks" / "Kripalu - Yoga Nidra" / "01.mp3").exists(), "still on the jump drive"
+    old = sys.argv; sys.argv = ["rip.py", "share"]; rip.main(); sys.argv = old
+    assert not rip.held() and len(library()) == online + 1 and "cleaned" not in [x for x, _ in rip.albums() if x["title"] == "Yoga Nidra"][0]
     # keys: a stale Enter is dropped, an upload message does not eat the question, Enter takes the suggestion
     import types, io, contextlib
     keys = list("\r")
