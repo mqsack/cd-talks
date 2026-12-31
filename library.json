@@ -81,6 +81,26 @@
    "folder": "DR LAD - IV - Sat Afternoon Part 2"
   },
   {
+   "id": "8MswtmasqexCvsAE_reLPc8H7dg-",
+   "title": "Q&A + Mantras",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 915
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 2171
+    }
+   ],
+   "series": "DR. LAD",
+   "part": 2,
+   "folder": "DR LAD - QA  Mantras"
+  },
+  {
    "id": "tJCZjZJxs.5WzJMS28wOIMoKQ10-",
    "title": "V - Sat PM (Evening)",
    "speaker": "",
