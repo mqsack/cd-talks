@@ -276,6 +276,56 @@
    "folder": "KSA 3 2008 - Claudia Welch AP"
   },
   {
+   "id": "vsXcR1MdrvhuW7t6kqutECifTyA-",
+   "title": "Highlights",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 140
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 150
+    },
+    {
+     "file": "03.mp3",
+     "title": "Part 3",
+     "seconds": 178
+    },
+    {
+     "file": "04.mp3",
+     "title": "Part 4",
+     "seconds": 448
+    },
+    {
+     "file": "05.mp3",
+     "title": "Part 5",
+     "seconds": 581
+    },
+    {
+     "file": "06.mp3",
+     "title": "Part 6",
+     "seconds": 411
+    },
+    {
+     "file": "07.mp3",
+     "title": "Part 7",
+     "seconds": 393
+    },
+    {
+     "file": "08.mp3",
+     "title": "Part 8",
+     "seconds": 152
+    }
+   ],
+   "series": "KSA 6 2011",
+   "part": 2,
+   "folder": "KSA 6 2011 - Highlights"
+  },
+  {
    "id": "waDdWP9IG0VMmNhCvbidZ1N2WiE-",
    "title": "John Douillard Diagnosis Demo",
    "speaker": "",
@@ -570,5 +620,6 @@
    "part": 1,
    "folder": "KSA May 2005 - Dr Shekar 9"
   }
- ]
+ ],
+ "private": []
 }
