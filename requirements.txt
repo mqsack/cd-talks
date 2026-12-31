@@ -1,3 +1,4 @@
 lameenc
 mutagen
 imageio-ffmpeg
+cryptography

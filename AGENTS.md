@@ -16,8 +16,10 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
   with DeepFilterNet at full strength (Matt chose it by ear), then EQ and leveling: see `prepare()` and `clean_track()`.
   `cleaned` in album.json says how. To redo a talk, clean again from `originals/`, never from `audio/`.
   It is made for speech, so check singing or chanting by ear. If cleaning fails, the CD goes online as ripped.
-- `Rip store CDs.bat` (`--store`) is for published CDs: MusicBrainz lookup, no cleaning, and `hold` keeps them off the public site.
-  Only `py rip.py share` puts them online, and only once Matt confirms they may be shared publicly.
+- `Rip store CDs.bat` (`--store`) is for published CDs, which are private: MusicBrainz lookup, no cleaning, and only an encrypted
+  copy goes online (`lock_up()`; random folder names, names encrypted too, commit messages without titles). Matt's girlfriend has a
+  personal copy, not the right to publish them, so never put a readable copy or a title of these in a repo. `passcode.txt` stays on the PC.
+  The player side is in `index.html` under "private talks"; the format must match `encrypt()`. Test both with `py tests/test_rip.py`.
 - `tools/deep-filter.exe` is downloaded only after the person says yes in the window, and its checksum is verified.
 - 128 kbps stereo, constant bit rate (Matt asked for better than 48). Constant matters: seeking is wrong in Safari without it.
 - Look: plain and quiet, like the Danesounds player: system font, flat soft colors from the `Ayurveda-PPT` deck, light and dark.
