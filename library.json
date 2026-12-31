@@ -211,6 +211,71 @@
    "folder": "DR LAD - VI - Sunday AM"
   },
   {
+   "id": "e0PsgxT90eA41VGZO9mnpUObNbU-",
+   "title": "Claudia Welch A&P",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 127
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 576
+    },
+    {
+     "file": "03.mp3",
+     "title": "Part 3",
+     "seconds": 314
+    },
+    {
+     "file": "04.mp3",
+     "title": "Part 4",
+     "seconds": 148
+    },
+    {
+     "file": "05.mp3",
+     "title": "Part 5",
+     "seconds": 173
+    },
+    {
+     "file": "06.mp3",
+     "title": "Part 6",
+     "seconds": 58
+    },
+    {
+     "file": "07.mp3",
+     "title": "Part 7",
+     "seconds": 48
+    },
+    {
+     "file": "08.mp3",
+     "title": "Part 8",
+     "seconds": 1214
+    },
+    {
+     "file": "09.mp3",
+     "title": "Part 9",
+     "seconds": 8
+    },
+    {
+     "file": "10.mp3",
+     "title": "Part 10",
+     "seconds": 140
+    },
+    {
+     "file": "11.mp3",
+     "title": "Part 11",
+     "seconds": 312
+    }
+   ],
+   "series": "KSA 3 2008",
+   "part": 2,
+   "folder": "KSA 3 2008 - Claudia Welch AP"
+  },
+  {
    "id": "waDdWP9IG0VMmNhCvbidZ1N2WiE-",
    "title": "John Douillard Diagnosis Demo",
    "speaker": "",
