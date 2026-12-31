@@ -96,6 +96,26 @@
    "folder": "DR LAD - V - Sat PM Evening"
   },
   {
+   "id": "0WV1QnauFnWO8WbKyP5NMNtygoQ-",
+   "title": "VI - Sunday AM",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 1832
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 2526
+    }
+   ],
+   "series": "DR. LAD",
+   "part": 2,
+   "folder": "DR LAD - VI - Sunday AM"
+  },
+  {
    "id": "waDdWP9IG0VMmNhCvbidZ1N2WiE-",
    "title": "John Douillard Diagnosis Demo",
    "speaker": "",
