@@ -106,7 +106,12 @@ function media(){const m=navigator.mediaSession;if(!m||!window.MediaMetadata)ret
 // ---------- on screen ----------
 const share=t=>{const p=S.at[t.id];return!p?0:p.done?100:Math.min(100,100*(before(t,p.i)+p.time)/total(t))};
 const group=t=>talks.filter(x=>(x.series||'')===(t.series||''));
-const number=t=>(t.title.match(/\s#?(\d{1,3})$/)||[])[1]||'';
+// "IV - Sat Afternoon" is number 4. A number at the end counts only for a speaker with several talks, so "Part 2" is not one.
+const roman=t=>{const m=t.title.match(/^([IVX]{1,5})\s*[-–:.]\s/);if(!m)return 0;const v={I:1,V:5,X:10};return[...m[1]].reduce((n,c,i,l)=>n+(v[l[i+1]]>v[c]?-v[c]:v[c]),0)};
+const number=t=>roman(t)||head(t)&&(t.title.match(/\s#?(\d{1,3})$/)||[])[1]||'';
+// Within a series: speakers with several talks, then Roman numerals in order, then the rest. Playing on follows the same order.
+function arrange(){const all=[...new Set(talks.map(t=>t.series||''))],at=new Map(talks.map((t,n)=>[t,n])),key=t=>[all.indexOf(t.series||''),head(t)?0:1,roman(t)||99,at.get(t)],k=new Map(talks.map(t=>[t,key(t)]));
+  talks.sort((a,b)=>{const x=k.get(a),y=k.get(b);for(let n=0;n<4;n++)if(x[n]!==y[n])return x[n]-y[n];return 0})}
 // Each series has its own picture, each speaker a color.
 const cover=k=>`art/soft-${[...new Set(talks.map(t=>t.series||''))].indexOf(k)%6}.jpg`;
 // A speaker gets a section and a color only with two or more talks in the series.
@@ -183,6 +188,6 @@ all('.play').forEach(b=>b.onclick=toggle);$('#b15').onclick=()=>jump(-15);$('#f3
 $('#speed').onclick=()=>{S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];a.defaultPlaybackRate=a.playbackRate=S.speed;store();paint()};
 $('#seek').oninput=()=>{drag=true;all('.ends span')[0].textContent=clock($('#seek').value)};$('#seek').onchange=()=>{a.currentTime=+$('#seek').value;drag=false;remember()};
 addEventListener('hashchange',route);
-fetch('library.json').then(r=>r.json()).then(d=>{talks=d.albums;$('#count').textContent=talks.length?say(talks.length)+', '+long(sum(talks)):'No talks here yet.';route();if(hasCache)look()}).catch(()=>{$('#count').textContent='The list could not load. Check the connection and open this again.'});
+fetch('library.json').then(r=>r.json()).then(d=>{talks=d.albums;arrange();$('#count').textContent=talks.length?say(talks.length)+', '+long(sum(talks)):'No talks here yet.';route();if(hasCache)look()}).catch(()=>{$('#count').textContent='The list could not load. Check the connection and open this again.'});
 navigator.serviceWorker?.register('sw.js');
 </script></body></html>
