@@ -24,7 +24,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 #reset{display:block;margin-top:44px;color:var(--dim);font-size:16px;text-decoration:underline;text-underline-offset:4px}
 #talks section{margin-top:26px}#talks h2{font-size:20px;margin-bottom:4px}
 .row{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line)}.row>span:last-child{flex:1}.row b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
-.num{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:14px;font-size:26px;font-weight:600;background:var(--c)}.num svg{width:26px;height:26px}
+.num{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:14px;background:var(--c)}.num svg{width:26px;height:26px}
 .row i{display:block;height:4px;margin-top:7px;border-radius:2px;background:linear-gradient(90deg,var(--go) var(--p),var(--line) var(--p))}.row.on b{color:var(--go)}
 .nav{display:inline-flex;align-items:center;gap:4px;min-height:58px;padding:0 24px 0 8px;border-radius:29px;background:var(--panel);font-size:20px;font-weight:700}.nav svg{width:46px;height:46px;color:var(--go)}#group{padding-top:0}#top{position:sticky;z-index:1;top:0;margin:0 -20px;padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;background:var(--bg)}
 #save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:28px}#note{color:var(--dim);font-size:16px}
@@ -34,7 +34,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 .round{flex:none;display:grid;place-items:center;border-radius:50%;width:62px;height:62px;background:var(--go);color:var(--on)}
 #now{position:fixed;z-index:3;inset:0;overflow:auto;background:var(--bg)}
 #now>div{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 24px calc(24px + var(--safe))}
-#close{align-self:start;margin-bottom:14px}#badge{width:min(44vw,24vh,190px);height:auto;aspect-ratio:1;margin:auto;margin-bottom:0;border-top:0;border-radius:24px;font-size:72px}#badge svg{width:64px;height:64px}
+#close{align-self:start;margin-bottom:14px}#badge{width:min(44vw,24vh,190px);height:auto;aspect-ratio:1;margin:auto;margin-bottom:0;border-top:0;border-radius:24px}#badge svg{width:50%;height:50%}
 #now h1{font-size:30px;text-align:center;margin-top:20px}#part{text-align:center;color:var(--dim);margin:4px 0 14px}
 #seek{width:100%;height:44px;margin:0;accent-color:var(--go)}
 .ends{display:flex;justify-content:space-between;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -60,7 +60,7 @@ body{transition:background-color .2s}#now,#bar{color:var(--ink)}
 <main id="group" hidden><div id="top"><button class="nav" id="back"><svg aria-hidden="true"><use href="#left"/></svg>Home</button></div><h1></h1><p id="info" class="dim"></p>
 <div id="talks"></div><div id="save"><button class="pill" id="all"></button><p id="note" role="status"></p></div></main>
 <section id="bar" aria-label="Now playing" hidden><div><button id="open"><b></b><small></small></button><button class="round play"></button></div></section>
-<section id="now" aria-label="Player" hidden><div><button class="nav" id="close"><svg aria-hidden="true"><use href="#left"/></svg>Back</button><span class="num" id="badge" aria-hidden="true"></span>
+<section id="now" aria-label="Player" hidden><div><button class="nav" id="close"><svg aria-hidden="true"><use href="#left"/></svg>Back</button><span class="num" id="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9.500v5M8 7v10M12 3.500v17M16 7v10M20 9.500v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
 <h1></h1><p id="part"></p>
 <input id="seek" type="range" min="0" value="0" aria-label="Position"><div class="ends"><span></span><span></span></div>
 <div class="keys"><button class="skip" id="b15" aria-label="Back 15 seconds">Back<br>15 s</button><button class="round play"></button><button class="skip" id="f30" aria-label="Forward 30 seconds">Skip<br>30 s</button></div>
@@ -113,9 +113,8 @@ function media(){const m=navigator.mediaSession;if(!m||!window.MediaMetadata)ret
 // ---------- on screen ----------
 const share=t=>{const p=S.at[t.id];return!p?0:p.done?100:Math.min(100,100*(before(t,p.i)+p.time)/total(t))};
 const group=t=>talks.filter(x=>(x.series||'')===(t.series||''));
-// "IV - Sat Afternoon" is number 4. A number at the end counts only for a speaker with several talks, so "Part 2" is not one.
+// "IV - Sat Afternoon" is number 4. Used for the order only.
 const roman=t=>{const m=t.title.match(/^([IVX]{1,5})\s*[-–:.]\s/);if(!m)return 0;const v={I:1,V:5,X:10};return[...m[1]].reduce((n,c,i,l)=>n+(v[l[i+1]]>v[c]?-v[c]:v[c]),0)};
-const number=t=>roman(t)||head(t)&&(t.title.match(/\s#?(\d{1,3})$/)||[])[1]||'';
 // Within a series: speakers with several talks, then Roman numerals in order, then the rest. Playing on follows the same order.
 function arrange(){const all=[...new Set(talks.map(t=>t.series||''))],at=new Map(talks.map((t,n)=>[t,n])),key=t=>[all.indexOf(t.series||''),head(t)?0:1,roman(t)||99,at.get(t)],k=new Map(talks.map(t=>[t,key(t)]));
   talks.sort((a,b)=>{const x=k.get(a),y=k.get(b);for(let n=0;n<4;n++)if(x[n]!==y[n])return x[n]-y[n];return 0})}
@@ -126,7 +125,6 @@ const head=t=>t.speaker&&group(t).filter(x=>x.speaker===t.speaker).length>1?t.sp
 // Each series has its own color, on its tile, its page and in the player, so she can tell where she is at a glance.
 const TONES={'DR. LAD':'green',Kripalu:'brown','KSA May 2005':'blue','KSA February 2005':'gold','KSA 3 2008':'coral','KSA 6 2011':'leaf'},SPARE=['coral','leaf','gold','blue','brown','green'];
 const tone=k=>'tone '+(TONES[k]||SPARE[[...new Set(talks.map(t=>t.series||''))].filter(x=>!TONES[x]).indexOf(k)%6]||'green');
-const badge=(e,t)=>{if(number(t))e.textContent=number(t);else e.innerHTML='<svg><use href="#p"/></svg>';return e};
 const say=n=>n+(n===1?' talk':' talks'),sum=l=>l.reduce((n,t)=>n+total(t),0);
 let have=new Set(); // ids of talks saved on this phone
 function tick(){if(!cur||drag)return;const d=isFinite(a.duration)&&a.duration||cur.tracks[i].seconds,c=want||a.currentTime;$('#seek').max=Math.floor(d);$('#seek').value=c;$('#seek').setAttribute('aria-valuetext',clock(c)+' of '+clock(d));const[x,y]=all('.ends span');x.textContent=clock(c);y.textContent='-'+clock(d-c)}
@@ -135,7 +133,7 @@ function paint(){
   $('#speed').textContent='Speed '+S.speed+'×';$('#bar').hidden=!cur;
   if(cur){const many=cur.tracks.length>1,p=many?`Part ${i+1} of ${cur.tracks.length}`:'';
     $('#open b').textContent=$('#now h1').textContent=cur.title;$('#open small').textContent=$('#part').textContent=[cur.series,p].filter(Boolean).join(', ');
-    badge($('#badge'),cur);$('#now').className=$('#bar').className=tone(cur.series||'');
+    $('#now').className=$('#bar').className=tone(cur.series||'');
     $('#parts').replaceChildren(...(many?cur.tracks:[]).map((x,n)=>el('li',{},el('button',{className:n===i?'on':'',onclick:()=>load(cur,n,0,true)},el('b',{textContent:x.title}),el('span',{textContent:clock(x.seconds)})))));
     $('#prev').textContent=many&&i?'Previous part':'Previous';$('#next').textContent=many&&cur.tracks[i+1]?'Next part':'Next talk';$('#next').disabled=!near(1);keepLabel();tick()}
   const last=talks.find(t=>t.id===S.last);$('#carry').hidden=!last||!!cur||!!S.at[last.id]?.done;if(last)$('#carry span').textContent=last.title;
@@ -151,7 +149,7 @@ function paint(){
     $('#talks').replaceChildren(...who.map(w=>el('section',{},...(who.length>1?[el('h2',{textContent:w||'More'})]:[]),el('ul',{},...l.filter(t=>head(t)===w).map(t=>{const p=share(t),
         words=el('span',{},el('b',{textContent:t.title}),el('small',{textContent:[t===cur&&on?'Playing':p>=100?'Finished':p>0?long(total(t)*(1-p/100))+' left':long(total(t)),have.has(t.id)?'on phone':''].filter(Boolean).join(', ')}));
       if(p>0&&p<100){const bar=el('i');bar.style.setProperty('--p',p+'%');words.append(bar)}
-      return el('li',{},el('button',{className:'row'+(t===cur?' on':''),onclick:()=>{if(cur!==t)resume(t);else if(a.paused)play();location.hash='play'}},badge(el('span',{className:'num'}),t),words))})))));
+      return el('li',{},el('button',{className:'row'+(t===cur?' on':''),onclick:()=>{if(cur!==t)resume(t);else if(a.paused)play();location.hash='play'}},el('span',{className:'num',innerHTML:'<svg aria-hidden="true"><use href="#p"/></svg>'}),words))})))));
   }
 }
 // #s/<series> is a group, #play is the player over whatever was open, so the phone's Back button works.
