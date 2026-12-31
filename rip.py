@@ -558,7 +558,7 @@ def next_job(cleaning, older):
         return a, f, True
     if cleaning and older:
         for a, f in albums():
-            if a.get("cleaned") != CLEANER and not a.get("store") and a["id"] not in failed:
+            if a.get("cleaned") != CLEANER and not a.get("store") and not a.get("keep_as_ripped") and a["id"] not in failed:
                 return a, f, False
     return None
 
@@ -953,7 +953,7 @@ def background(jobs, do_publish, cleaning, older=False):
 
 
 def finish(jobs, worker, older=False):
-    left = len(waiting()) + (sum(a.get("cleaned") != CLEANER and not a.get("store") for a, _ in albums()) if older else 0)
+    left = len(waiting()) + (sum(a.get("cleaned") != CLEANER and not a.get("store") and not a.get("keep_as_ripped") for a, _ in albums()) if older else 0)
     if left:
         print(f"{left} CD{'' if left == 1 else 's'} still to clean and upload. Leave this open and it carries on by itself.\n"
               "Or press Ctrl+C again to stop now; it picks up where it left off next time.")
