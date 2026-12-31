@@ -1,6 +1,21 @@
 {
  "albums": [
   {
+   "id": "waDdWP9IG0VMmNhCvbidZ1N2WiE-",
+   "title": "John Douillard Diagnosis Demo",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 3136
+    }
+   ],
+   "series": "KSA February 2005",
+   "part": 1,
+   "folder": "KSA February 2005 - John Douillard Diagnosis Demo"
+  },
+  {
    "id": "k5PoAqPU7l9XmSO5WhiqfwuZdqI-",
    "title": "John Douillard Q&A 1",
    "speaker": "John Douillard Q&A",
