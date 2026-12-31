@@ -241,6 +241,71 @@
    "folder": "Kripalu - Ayurvedic Pranayama  Meditation for the Doshas"
   },
   {
+   "id": "m6YONu4RMVk1gw0GY4Vx_o5GRAA-",
+   "title": "Dinacharya - Ayurvedic Daily Routines for Optimal Health",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 363
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 774
+    },
+    {
+     "file": "03.mp3",
+     "title": "Part 3",
+     "seconds": 236
+    },
+    {
+     "file": "04.mp3",
+     "title": "Part 4",
+     "seconds": 110
+    },
+    {
+     "file": "05.mp3",
+     "title": "Part 5",
+     "seconds": 716
+    }
+   ],
+   "series": "Kripalu",
+   "part": 2,
+   "folder": "Kripalu - Dinacharya - Ayurvedic Daily Routines for Optimal Health"
+  },
+  {
+   "id": "gXv0ms5a7Nzs.lWbNxJjAZ.GSRA-",
+   "title": "Yoga and Ayurveda - A Saatva-Boosting Practice",
+   "speaker": "",
+   "tracks": [
+    {
+     "file": "01.mp3",
+     "title": "Part 1",
+     "seconds": 542
+    },
+    {
+     "file": "02.mp3",
+     "title": "Part 2",
+     "seconds": 2586
+    },
+    {
+     "file": "03.mp3",
+     "title": "Part 3",
+     "seconds": 626
+    },
+    {
+     "file": "04.mp3",
+     "title": "Part 4",
+     "seconds": 427
+    }
+   ],
+   "series": "Kripalu",
+   "part": 2,
+   "folder": "Kripalu - Yoga and Ayurveda - A Saatva-Boosting Practice"
+  },
+  {
    "id": "e0PsgxT90eA41VGZO9mnpUObNbU-",
    "title": "Claudia Welch A&P",
    "speaker": "",
@@ -650,6 +715,5 @@
    "part": 1,
    "folder": "KSA May 2005 - Dr Shekar 9"
   }
- ],
- "private": []
+ ]
 }
