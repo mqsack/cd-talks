@@ -17,6 +17,7 @@ Pushing to `main` publishes. The ripping PC pushes by itself after each CD, so p
   `cleaned` in album.json says how. To redo a talk, clean again from `originals/`, never from `audio/`.
   It is made for speech, so check singing or chanting by ear. If cleaning fails, the CD goes online as ripped.
 - `keep_as_ripped` in album.json means: never clean this one (DR. LAD - Chants, because the cleaner removes singing).
+  Series in `AS_RIPPED` (Kripalu) get it automatically.
 - A passcode-locked mode for private CDs was built and dropped on 30 Dec 2026 (commit 720e851 has it). Matt confirmed every CD is a free recording.
 - `tools/deep-filter.exe` is downloaded only after the person says yes in the window, and its checksum is verified.
 - 128 kbps stereo, constant bit rate (Matt asked for better than 48). Constant matters: seeking is wrong in Safari without it.

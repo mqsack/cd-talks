@@ -359,6 +359,7 @@ def rename(folder, typed, series=""):
 # DeepFilterNet removes the electrical buzz on these recordings. Matt compared samples on 30 Dec 2026 and chose full strength.
 # It is made for speech: singing or chanting may suffer. The originals are kept, so any talk can be put back.
 CLEANER = "deep-filter 0.5.6 full"
+AS_RIPPED = {"kripalu"}  # series with good sound and chanting: these are never cleaned
 CLEANER_URL = "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-pc-windows-msvc.exe"
 CLEANER_SHA = "75e11fa16445f560cb6b021521ddb89e89270d13b83089705d98776f58fd7915"
 POLISH = ("highpass=f=80,equalizer=f=250:t=q:w=1:g=-2,equalizer=f=2800:t=q:w=0.9:g=3,"
@@ -479,6 +480,8 @@ def next_job(cleaning, older):
 
 def prepare(album, folder, new, cleaning):
     """Make the online copy of one CD. Everything is finished in cleaning/ before it is moved into place."""
+    if album.get("series", "").lower() in AS_RIPPED or album.get("keep_as_ripped"):
+        cleaning = False
     cleaning = cleaning and album["id"] not in failed
     source, began = folder if new else keep_original(album, folder), time.monotonic()
     shutil.rmtree(WORK, ignore_errors=True)
@@ -499,6 +502,8 @@ def prepare(album, folder, new, cleaning):
     album = json.loads((folder / "album.json").read_text("utf-8"))  # it may have been given a title meanwhile
     if cleaning:
         album["cleaned"] = CLEANER
+    elif album.get("series", "").lower() in AS_RIPPED:
+        album["keep_as_ripped"] = "good sound, with chanting"
     for i, t in enumerate(album["tracks"], 1):
         tag(WORK / t["file"], album, i, len(album["tracks"]), t["title"])
     save_album(WORK, album)

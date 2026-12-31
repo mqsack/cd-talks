@@ -131,10 +131,12 @@ with tempfile.TemporaryDirectory() as d:
     rip.clean_track = broken; drive = Fake(); drive.discs = [one(860)]; rip.run(drive, True, True)
     bad = [a for a, _ in rip.albums() if "cleaned" not in a]; assert len(bad) == 1 and len(library()) == len(rip.albums()), "still goes online"
     # CDs ripped in the locked mode that was dropped become ordinary ones
-    rip.clean_track = fake; f = rip.ORIGINALS / "Kripalu - Rest"; shutil.copytree(next(rip.ORIGINALS.glob("*/album.json")).parent, f)
+    def boom(*_): raise AssertionError("this series is not cleaned")
+    rip.clean_track = boom; f = rip.ORIGINALS / "Kripalu - Rest"; shutil.copytree(next(rip.ORIGINALS.glob("*/album.json")).parent, f)
     a = json.loads((f / "album.json").read_text("utf-8")); a.update(id="locked-one", title="Rest", series="Kripalu", store=True, locked_as="1/0123456789abcdef"); rip.save_album(f, a)
     box = rip.AUDIO / "1" / "0123456789abcdef"; box.mkdir(); (box / "meta.bin").write_bytes(b"x"); (rip.ROOT / "passcode.txt").write_text("x")
     rip.Label = Enter; drive = Fake(); drive.discs = []; rip.run(drive, True, True)
+    assert all("cleaned" not in x and x["keep_as_ripped"] for x, _ in rip.albums() if x["title"] == "Rest")
     assert "Rest" in [x["title"] for x in library()] and not box.exists() and not (rip.ROOT / "passcode.txt").exists() and "0123456789abcdef" not in tree("p1")
     # keys: a stale Enter is dropped, an upload message does not eat the question, Enter takes the suggestion
     import types, io, contextlib
