@@ -23,6 +23,3 @@ On her phone: open the link, then Add to Home Screen. "Save to phone" on a talk 
 
 Your untouched rips are in `originals/`. Keep that folder: it is the only copy without cleaning. `Clean talks.bat` cleans any
 talks that were not cleaned yet, without ripping.
-
-**Published CDs** (Kripalu): use `Rip store CDs.bat`. They go online locked, and she needs the passcode in `passcode.txt`, once.
-Send it to her privately, and keep a copy of it.
