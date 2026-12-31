@@ -20,6 +20,7 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px;margin-top:26px}@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.grid.one{grid-template-columns:minmax(0,1fr)}
 .tile{display:block;width:100%}.tile img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:var(--panel)}.one .tile img{aspect-ratio:2/1}.tile b{display:block;margin-top:9px;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){.tile img{filter:brightness(.72)}}
+#add{margin-top:16px}#addgo{width:100%}#steps{padding:18px 20px;border-radius:18px;background:var(--panel)}#steps h2{font-size:21px;line-height:1.2}#steps ol{list-style:decimal;padding-left:24px;margin:12px 0 16px}#steps li{margin-bottom:12px}#steps svg{display:inline-block;width:24px;height:24px;vertical-align:-5px;color:var(--go)}#steps .pill{background:var(--go);color:var(--on)}
 #reset{display:block;margin-top:44px;color:var(--dim);font-size:16px;text-decoration:underline;text-underline-offset:4px}
 #talks section{margin-top:26px}#talks h2{font-size:20px;margin-bottom:4px}
 .row{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line)}.row>span:last-child{flex:1}.row b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
@@ -44,9 +45,11 @@ main{max-width:760px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px
 #parts button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;border-top:1px solid var(--line)}#parts b{font-weight:400}#parts .on b{font-weight:700;color:var(--go)}
 @media(max-height:640px){#badge{display:none}#now h1{margin-top:auto;font-size:26px}.keys .round{width:84px;height:84px}.skip{min-height:68px}}
 </style></head><body>
-<svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
+<svg hidden><symbol id="p" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol><symbol id="share" viewBox="0 0 24 24"><path d="M12 15V3M8 6.500 12 2.500l4 4M8 10H5.500v11h13V10H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="s" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol></svg>
 <main id="home"><h1>Talks</h1><p id="count" class="dim">Loading</p>
 <button class="pill" id="carry" hidden><i aria-hidden="true"><svg><use href="#p"/></svg></i><b><small>Continue</small><span></span></b></button>
+<section id="add" aria-label="Home Screen" hidden><button class="pill" id="addgo">Put Talks on my Home Screen</button>
+<div id="steps" hidden><h2>Put Talks on your Home Screen</h2><ol><li>Tap the <b>Share</b> button <svg aria-label="square with an arrow pointing up" role="img"><use href="#share"/></svg>. If you don't see it, tap <b>•••</b> next to the web address first, then <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>. You may need to tap <b>More</b> or scroll down to find it.</li><li>Tap <b>Add</b>.</li><li>From now on, open Talks from its new icon. Save talks to your phone from there.</li></ol><button class="pill" id="addno">Close</button></div></section>
 <ul class="grid" id="series"></ul><button id="reset" hidden>Reset listening progress</button></main>
 <main id="group" hidden><button class="nav" id="back"><svg aria-hidden="true"><use href="#left"/></svg>Home</button><h1></h1><p id="info" class="dim"></p>
 <div id="talks"></div><div id="save"><button class="pill" id="all"></button><p id="note" role="status"></p></div></main>
@@ -154,7 +157,7 @@ async function keep(t,tell){
   have.add(t.id);
 }
 function keepLabel(){$('#keep').hidden=!hasCache;if(cur&&!saving)$('#keep').textContent=have.has(cur.id)?'Remove saved':'Save to phone'}
-function keepAll(){const l=talks.filter(t=>(t.series||'')===view),n=l.filter(t=>!have.has(t.id));$('#all').hidden=!hasCache;if(!saving){$('#all').textContent=n.length?`Save ${n.length===l.length?'all':n.length+' more'} to phone`:'Remove from phone';$('#note').textContent=n.length?`About ${Math.round(sum(n)*.016)} MB. Best on Wi-Fi.`:'All saved. These play without signal.'}}
+function keepAll(){const l=talks.filter(t=>(t.series||'')===view),n=l.filter(t=>!have.has(t.id));$('#all').hidden=!hasCache;if(!saving){$('#all').textContent=n.length?`Save ${n.length===l.length?'all':n.length+' more'} to phone`:'Remove from phone';$('#note').textContent=n.length?`About ${Math.round(sum(n)*.016)} MB. Best on Wi-Fi.`+(apple&&!installed?' Add Talks to your Home Screen first, then save from its icon.':''):'All saved. These play without signal.'}}
 async function save(list,show){
   if(saving)return;saving=list;navigator.storage?.persist?.();let ok=true;
   try{for(let n=0;n<list.length;n++){await keep(list[n],p=>show(list.length>1?`Saving ${n+1} of ${list.length}, ${p}%`:`Saving, ${p}%`));paint()}}catch{ok=false}
@@ -162,6 +165,12 @@ async function save(list,show){
 }
 $('#keep').onclick=async()=>{if(saving)return;if(have.has(cur.id)){await drop1(cur);paint()}else save([cur],m=>{$('#keep').textContent=m})};
 $('#all').onclick=async()=>{if(saving)return;const l=talks.filter(t=>(t.series||'')===view),n=l.filter(t=>!have.has(t.id));if(n.length)save(n,m=>{$('#all').textContent=m;$('#note').textContent='Keep this open while it saves.'});else{for(const t of l)await drop1(t);paint();keepAll()}};
+// Home Screen: Android browsers offer a real install button. iPhones allow no such thing, so show the steps there.
+const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,apple='standalone' in navigator&&navigator.maxTouchPoints>1;
+let offer=null;const showAdd=()=>{$('#add').hidden=installed||!(offer||apple)};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;showAdd()});addEventListener('appinstalled',()=>{offer=null;$('#add').hidden=true});
+$('#addgo').onclick=async()=>{if(offer){const o=offer;offer=null;await o.prompt();showAdd()}else{$('#steps').hidden=false;$('#addgo').hidden=true}};
+$('#addno').onclick=()=>{$('#steps').hidden=true;$('#addgo').hidden=false};showAdd();
 // Clears positions on this phone only. Asks once more, because it cannot be undone. Saved talks stay.
 let sure=0;$('#reset').onclick=()=>{const b=$('#reset');
   if(Date.now()>sure){sure=Date.now()+5000;b.textContent='Tap again to clear progress on every talk';setTimeout(()=>{b.textContent='Reset listening progress'},5000);return}
